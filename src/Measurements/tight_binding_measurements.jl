@@ -33,9 +33,9 @@ function make_tight_binding_measurements!(
 
             # measure hopping energy
             ϵ_hopping = measure_hopping_energy(greens_estimator, fermion_path_integral, tight_binding_parameters, model_geometry, hopping_id)
-            local_measurements["bare_hopping_energy_up"][hopping_id] += ϵ_hopping
-            local_measurements["bare_hopping_energy_dn"][hopping_id] += ϵ_hopping
-            local_measurements["bare_hopping_energy"][hopping_id] += 2*ϵ_hopping
+            local_measurements["hopping_energy_up"][hopping_id] += ϵ_hopping
+            local_measurements["hopping_energy_dn"][hopping_id] += ϵ_hopping
+            local_measurements["hopping_energy"][hopping_id] += 2*ϵ_hopping
 
             # measure hopping amplitude
             tbar = measure_hopping_amplitude(tight_binding_parameters, fermion_path_integral, hopping_id)
