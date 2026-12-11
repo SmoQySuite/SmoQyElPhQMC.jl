@@ -10,8 +10,8 @@
         electron_phonon_parameters::ElectronPhononParameters{T,E},
         preconditioner = I,
         rng::AbstractRNG = Random.default_rng(),
-        tol::E = fermion_det_matrix.cg.tol,
-        maxiter::Int = fermion_det_matrix.cg.maxiter
+        tol::E = fermion_det_matrix.cgs.tol,
+        maxiter::Int = fermion_det_matrix.cgs.maxiter
     ) where {T<:Number, E<:AbstractFloat, D}
 
 Make all measurements.
@@ -27,8 +27,8 @@ function make_measurements!(
     electron_phonon_parameters::ElectronPhononParameters{T,E},
     preconditioner = I,
     rng::AbstractRNG = Random.default_rng(),
-    tol::E = fermion_det_matrix.cg.tol,
-    maxiter::Int = fermion_det_matrix.cg.maxiter
+    tol::E = fermion_det_matrix.cgs.tol,
+    maxiter::Int = fermion_det_matrix.cgs.maxiter
 ) where {T<:Number, E<:AbstractFloat, D}
 
     # initialize the Green's function estimator to reflect the current

@@ -82,8 +82,8 @@ function calculate_fermionic_action!(
     fermion_det_matrix::FermionDetMatrix{T,E},
     preconditioner,
     rng::AbstractRNG,
-    tol::E = fermion_det_matrix.cg.tol,
-    maxiter::Int = fermion_det_matrix.cg.maxiter
+    tol::E = fermion_det_matrix.cgs.tol,
+    maxiter::Int = fermion_det_matrix.cgs.maxiter
 ) where {T<:Number, E<:AbstractFloat}
 
     (; Φ, Λ, u) = pff_calculator
@@ -123,8 +123,8 @@ function calculate_derivative_fermionic_action!(
     fermion_det_matrix::FermionDetMatrix{T,E},
     preconditioner,
     rng::AbstractRNG,
-    tol::E = fermion_det_matrix.cg.tol,
-    maxiter::Int = fermion_det_matrix.cg.maxiter
+    tol::E = fermion_det_matrix.cgs.tol,
+    maxiter::Int = fermion_det_matrix.cgs.maxiter
 ) where {T<:Number, E<:AbstractFloat}
 
     (; Λ, u, u′, u″) = pff_calculator

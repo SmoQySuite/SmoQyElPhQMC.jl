@@ -8,8 +8,8 @@
         fermion_det_matrix::FermionDetMatrix{T,E},
         rng::AbstractRNG,
         preconditioner = I,
-        tol::E = fermion_det_matrix.cg.tol,
-        maxiter::Int = fermion_det_matrix.cg.maxiter,
+        tol::E = fermion_det_matrix.cgs.tol,
+        maxiter::Int = fermion_det_matrix.cgs.maxiter,
         phonon_types = nothing
     ) where {T<:Number, E<:AbstractFloat}
 
@@ -29,8 +29,8 @@ function reflection_update!(
     fermion_det_matrix::FermionDetMatrix{T,E},
     rng::AbstractRNG,
     preconditioner = I,
-    tol::E = fermion_det_matrix.cg.tol,
-    maxiter::Int = fermion_det_matrix.cg.maxiter,
+    tol::E = fermion_det_matrix.cgs.tol,
+    maxiter::Int = fermion_det_matrix.cgs.maxiter,
     phonon_types = nothing
 ) where {T<:Number, E<:AbstractFloat}
 

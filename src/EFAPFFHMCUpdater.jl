@@ -78,9 +78,9 @@ end
         Nt::Int = hmc_updater.Nt,
         Δt::E = hmc_updater.Δt,
         δ::E = hmc_updater.δ,
-        tol_action::E = fermion_det_matrix.cg.tol,
-        tol_force::E = sqrt(fermion_det_matrix.cg.tol),
-        max_iter::Int = fermion_det_matrix.cg.maxiter,
+        tol_action::E = fermion_det_matrix.cgs.tol,
+        tol_force::E = sqrt(fermion_det_matrix.cgs.tol),
+        max_iter::Int = fermion_det_matrix.cgs.maxiter,
         preconditioner = I
     ) where {T, E}
 
@@ -94,9 +94,9 @@ with exact Fourier acceleration (EFA) used to reduce autocorrelation times.
 - `Nt::Int = hmc_updater.Nt`: Number of HMC time-steps.
 - `Δt::E = hmc_updater.Δt`: Time-step for HMC update.
 - `δ::E = hmc_updater.δ`: Fractional noise to add to the time-step `Δt`.
-- `tol_action::E = fermion_det_matrix.cg.tol`: Tolerance used in CG solve to evaluate fermionic action.
-- `tol_force::E = sqrt(fermion_det_matrix.cg.tol)`: Tolerance used in CG solve to evaluate derivative of fermionic action.
-- `max_iter::Int = fermion_det_matrix.cg.maxiter`: Maximum number of iterations for CG solve.
+- `tol_action::E = fermion_det_matrix.cgs.tol`: Tolerance used in CG solve to evaluate fermionic action.
+- `tol_force::E = sqrt(fermion_det_matrix.cgs.tol)`: Tolerance used in CG solve to evaluate derivative of fermionic action.
+- `max_iter::Int = fermion_det_matrix.cgs.maxiter`: Maximum number of iterations for CG solve.
 - `preconditioner = I`: Preconditioner used in CG solves.
 """
 function hmc_update!(
@@ -112,9 +112,9 @@ function hmc_update!(
     Nt::Int = hmc_updater.Nt,
     Δt::E = hmc_updater.Δt,
     δ::E = hmc_updater.δ,
-    tol_action::E = fermion_det_matrix.cg.tol,
-    tol_force::E = sqrt(fermion_det_matrix.cg.tol),
-    maxiter::Int = fermion_det_matrix.cg.maxiter,
+    tol_action::E = fermion_det_matrix.cgs.tol,
+    tol_force::E = sqrt(fermion_det_matrix.cgs.tol),
+    maxiter::Int = fermion_det_matrix.cgs.maxiter,
     preconditioner = I
 ) where {T, E}
 

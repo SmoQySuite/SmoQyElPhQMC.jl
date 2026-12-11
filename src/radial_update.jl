@@ -8,8 +8,8 @@
         fermion_det_matrix::FermionDetMatrix{T,E},
         rng::AbstractRNG,
         preconditioner = I,
-        tol::E = fermion_det_matrix.cg.tol,
-        maxiter::Int = fermion_det_matrix.cg.maxiter,
+        tol::E = fermion_det_matrix.cgs.tol,
+        maxiter::Int = fermion_det_matrix.cgs.maxiter,
         phonon_id::Union{Nothing,Int} = nothing,
         σ::E = 1.0
     ) where {T<:Number, E<:AbstractFloat}
@@ -29,8 +29,8 @@ function radial_update!(
     fermion_det_matrix::FermionDetMatrix{T,E},
     rng::AbstractRNG,
     preconditioner = I,
-    tol::E = fermion_det_matrix.cg.tol,
-    maxiter::Int = fermion_det_matrix.cg.maxiter,
+    tol::E = fermion_det_matrix.cgs.tol,
+    maxiter::Int = fermion_det_matrix.cgs.maxiter,
     phonon_id::Union{Nothing,Int} = nothing,
     σ::E = 1.0
 ) where {T<:Number, E<:AbstractFloat}
