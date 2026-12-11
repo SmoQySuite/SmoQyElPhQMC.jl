@@ -167,6 +167,17 @@ function mul_νRe∂Λ∂x!(
     v′ = reshaped(u′, size(Λ))
     v  = reshaped(u, size(Λ))
 
+    # check array sizes are consistent before using @inbounds
+    if size(νRe∂Λ∂x) != size(x)
+        throw(DimensionMismatch("size(νRe∂Λ∂x) = $(size(νRe∂Λ∂x)) does not equal size(x) = $(size(x))"))
+    end
+    if size(Λ, 1) != Lτ
+        throw(DimensionMismatch("Λ has $(size(Λ, 1)) imaginary-time slices, expected $(Lτ)"))
+    end
+    if !isempty(coupling_to_site) && maximum(coupling_to_site) > size(Λ, 2)
+        throw(DimensionMismatch("Λ has $(size(Λ, 2)) orbitals, but a Holstein coupling acts on orbital $(maximum(coupling_to_site))"))
+    end
+
     # if there are particle-hole symmetric form holstein couplings
     if any(ph_sym_form)
         # number of unit cells in lattice
