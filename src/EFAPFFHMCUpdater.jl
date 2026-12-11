@@ -1,10 +1,22 @@
 @doc raw"""
     struct EFAPFFHMCUpdater{T<:Number, E<:AbstractFloat, PFFT, PIFFT}
 
-Type to define how to perform an Hybrid/Hamiltonian Monte Carlo (HMC) updates of the
-phonon fields using a fermionic action formulated by introducing a complex pseudofermion
-field (PFF) `\Phi`. Exact Fourier Acceleration (EFA) is also used to more efficiently sample the
-phonon fields.
+Type defining a hybrid/Hamiltonian Monte Carlo (HMC) update of the phonon fields, using the fermionic action
+formulated by introducing a complex pseudo-fermion field (PFF) ``\Phi``, as described in [`PFFCalculator`](@ref).
+Exact Fourier acceleration (EFA) is used to evolve the phonon fields exactly under the harmonic part of
+the bosonic action, which reduces autocorrelation times.
+
+# Fields
+
+- `Nt::Int`: Default number of HMC time-steps.
+- `Δt::E`: Default HMC time-step.
+- `δ::E`: Default fractional noise added to the time-step `Δt`.
+- `x0::Matrix{E}`: The phonon fields at the start of an update, restored if the update is rejected.
+- `p::Matrix{E}`: The momenta conjugate to the phonon fields.
+- `∂S∂x::Matrix{E}`: The derivative of the action with respect to the phonon fields.
+- `efa::ExactFourierAccelerator{E}`: Performs the exact Fourier acceleration.
+- `t0::Vector{T}`: The hoppings of the fermion path integral at the start of an update, restored if the update is rejected.
+- `V0::Vector{E}`: The on-site energies of the fermion path integral at the start of an update, restored if the update is rejected.
 """
 struct EFAPFFHMCUpdater{T<:Number, E<:AbstractFloat, PFFT, PIFFT}
 
@@ -23,21 +35,23 @@ end
 @doc raw"""
     EFAPFFHMCUpdater(;
         # Keyword Arguments
-        electron_phonon_parameters::ElectronPhononParameters{T},
+        electron_phonon_parameters::ElectronPhononParameters{T,E},
         Nt::Int,
-        Δt::E = π/(2*Nt),
-        η::E = 0.0,
-        δ::E = 0.05
+        Δt::Real = π/(2*Nt),
+        η::Real = 0.0,
+        δ::Real = 0.05
     ) where {T<:Number, E<:AbstractFloat}
 
-Initialize an instance of [`EFAPFFHMCUpdater`](@ref) type, defining an EFA-PFF-HMC update.
+Initialize an instance of the [`EFAPFFHMCUpdater`](@ref) type, defining an EFA-PFF-HMC update.
+The values of `Δt`, `η` and `δ` are converted to the type `E`.
 
 # Keyword Arguments
-- `electron_phonon_parameters::ElectronPhononParameters{T}`: Parameters defining the electron-phonon model.
+
+- `electron_phonon_parameters::ElectronPhononParameters{T,E}`: Parameters defining the electron-phonon model.
 - `Nt::Int`: Number of HMC time-steps.
-- `Δt::E`: Time-step for HMC update.
-- `η::E = 0.0`: Regularization parameter for EFA.
-- `δ::E = 0.05`: Fractional noise to add to the time-step `Δt`.
+- `Δt::Real = π/(2*Nt)`: Time-step for HMC update.
+- `η::Real = 0.0`: Regularization parameter for EFA.
+- `δ::Real = 0.05`: Fractional noise to add to the time-step `Δt`.
 """
 function EFAPFFHMCUpdater(;
     # Keyword Arguments
@@ -78,9 +92,9 @@ end
     hmc_update!(
         # ARGUMENTS
         electron_phonon_parameters::ElectronPhononParameters{T,E},
-        hmc_updater::EFAPFFHMCUpdater{E};
+        hmc_updater::EFAPFFHMCUpdater{T,E};
         # KEYWORD ARGUMENTS
-        fermion_path_integral::FermionPathIntegral{T,E},
+        fermion_path_integral::FermionPathIntegral{Th,T},
         fermion_det_matrix::FermionDetMatrix{T,E},
         pff_calculator::PFFCalculator{E},
         rng::AbstractRNG,
@@ -90,23 +104,36 @@ end
         δ::E = hmc_updater.δ,
         tol_action::E = fermion_det_matrix.cgs.tol,
         tol_force::E = sqrt(fermion_det_matrix.cgs.tol),
-        max_iter::Int = fermion_det_matrix.cgs.maxiter,
+        maxiter::Int = fermion_det_matrix.cgs.maxiter,
         preconditioner = I
-    ) where {T, E}
+    ) where {Th<:Number, T<:Number, E<:AbstractFloat}
 
-Perform an EFA-PFF-HMC update to the phonon fields.
-Acronym EFA-PFF-HMC stands for pseudofermion field (PPF) Hamiltonian/hybrid Monte Carlo (HMC) update
-with exact Fourier acceleration (EFA) used to reduce autocorrelation times.
+Perform an EFA-PFF-HMC update to the phonon fields, which stands for a pseudo-fermion field (PFF)
+hybrid/Hamiltonian Monte Carlo (HMC) update with exact Fourier acceleration (EFA) used to reduce autocorrelation times.
+New pseudo-fermion fields are sampled at the start of each update.
 
-# Keyword Arguments with Default Values
+Returns `(accepted, iters_avg)`, where `accepted` is whether the update was accepted, and `iters_avg` is
+the average number of conjugate gradient iterations per solve. If the update is rejected, then the phonon fields,
+`fermion_path_integral` and `fermion_det_matrix` are restored to their values at the start of the update.
 
-- `recenter!::Function = identity`: Function to recenter the phonon fields after the update.
+# Arguments
+
+- `electron_phonon_parameters::ElectronPhononParameters{T,E}`: Parameters defining the electron-phonon model, whose phonon fields are updated.
+- `hmc_updater::EFAPFFHMCUpdater{T,E}`: Defines the EFA-PFF-HMC update.
+
+# Keyword Arguments
+
+- `fermion_path_integral::FermionPathIntegral{Th,T}`: Fermion path integral, kept consistent with the phonon fields.
+- `fermion_det_matrix::FermionDetMatrix{T,E}`: Fermion determinant matrix, kept consistent with the phonon fields.
+- `pff_calculator::PFFCalculator{E}`: Used to sample the pseudo-fermion fields and evaluate the fermionic action and its derivative.
+- `rng::AbstractRNG`: Random number generator.
+- `recenter!::Function = identity`: Function to recenter the phonon fields, applied each time they are evolved.
 - `Nt::Int = hmc_updater.Nt`: Number of HMC time-steps.
 - `Δt::E = hmc_updater.Δt`: Time-step for HMC update.
 - `δ::E = hmc_updater.δ`: Fractional noise to add to the time-step `Δt`.
 - `tol_action::E = fermion_det_matrix.cgs.tol`: Tolerance used in CG solve to evaluate fermionic action.
 - `tol_force::E = sqrt(fermion_det_matrix.cgs.tol)`: Tolerance used in CG solve to evaluate derivative of fermionic action.
-- `max_iter::Int = fermion_det_matrix.cgs.maxiter`: Maximum number of iterations for CG solve.
+- `maxiter::Int = fermion_det_matrix.cgs.maxiter`: Maximum number of iterations for CG solve.
 - `preconditioner = I`: Preconditioner used in CG solves.
 """
 function hmc_update!(
@@ -184,7 +211,7 @@ function hmc_update!(
         # attempt to evaluate the derivative of the fermionic action
         try
 
-            # calculate derivative of fermionic action for spin-up electrons
+            # calculate derivative of fermionic action, which accounts for both spin species
             Sf, iters, ϵ = calculate_derivative_fermionic_action!(
                 ∂S∂x, pff_calculator, electron_phonon_parameters, fermion_det_matrix, preconditioner, rng, tol_force, maxiter
             )
