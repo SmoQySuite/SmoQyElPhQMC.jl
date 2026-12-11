@@ -1,4 +1,21 @@
-# calculate ν⋅Re[⟨u|∂M/∂x|v⟩]
+# Derivative of the fermion determinant matrix M with respect to the phonon fields x.
+#
+# M has the identity on its diagonal, -B[l] on its lower diagonal and +B[1] in its top-right corner,
+# so for vectors u and v with imaginary time running fastest
+#   ⟨u|∂M/∂x|v⟩ = Σ_l ⟨u[l]|∂B[l]/∂x|w[l]⟩,   w[l] = -v[l-1] for l > 1,   w[1] = +v[Lτ].
+# The propagators are
+#   Sym:  B[l] = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]†,   Γ[l] = Γ_Nc[l]⋯Γ_1[l] ≈ exp(-Δτ⋅K[l]/2),
+#   Asym: B[l] = exp(-Δτ⋅V[l])⋅Γ[l],          Γ[l] = Γ_Nc[l]⋯Γ_1[l] ≈ exp(-Δτ⋅K[l]),
+# where Γ_c[l] is the Hermitian checkerboard matrix for color c. Holstein couplings enter through
+# V[l] and SSH couplings through K[l], and ∂B[l]/∂x follows from the product rule, using
+#   ∂Γ_c/∂x = -Δτ′⋅(∂K_c/∂x)⋅Γ_c,   Δτ′ = Δτ/2 (Sym) or Δτ (Asym).
+# This identity is exact because the hoppings within a color act on disjoint pairs of orbitals,
+# and on each pair ∂K_c/∂x commutes with K_c. That holds because the phase of each hopping is
+# independent of x: SSH couplings only modulate the hopping amplitude, and a twist angle phase
+# multiplies the bare hopping and its SSH couplings alike.
+# The arrays fermion_det_matrix.tmp1 and tmp2 are used as scratch space.
+
+# calculate ν⋅Re[⟨u|∂M/∂x|v⟩] and add it to νRe∂M∂x
 function mul_νRe∂M∂x!(
     νRe∂M∂x::AbstractMatrix{E},
     ν::E,
@@ -29,25 +46,22 @@ function mul_νRe∂M∂x!(
     # v′[l] = v[l-1]
     circshift!(v′, v, (1,0))
 
-    # v′[l] = -v′[l] = -v[l-1] for l>1
+    # v′[l] = w[l], where w[l] = -v[l-1] for l > 1 and w[1] = +v[Lτ]
     @views @. v′[2:end,:] = -v′[2:end,:]
 
-    # calculate v′[l] = exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
+    # v′[l] = Γ[l]†|w[l]⟩
     checkerboard_lmul!(v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt, adjoint = true)
 
-    # calculate v′[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
+    # v′[l] = exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩
     @. v′ = expnΔτV * v′
 
-    # calculate v′[l] = B[l]⋅v[l-1] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
+    # v′[l] = B[l]|w[l]⟩ = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩
     checkerboard_lmul!(v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt, adjoint = false)
 
     # u′[l] = u[l]
     copyto!(u′, u)
 
-    # Below Γ[l] = Γ_Nc[l]⋯Γ_1[l] ≈ exp(-Δτ⋅K[l]/2) is the checkerboard matrix, the product of the
-    # matrices Γ_c[l] for each checkerboard color c, so that B[l] = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]†.
     # Γ[l] is not Hermitian, so Γ[l] and Γ[l]† must be distinguished, although each Γ_c[l] is Hermitian.
-    # Below w[l] = ±v[l-1] is the shifted and signed input vector.
 
     # First, evaluate terms from ⟨u[l]|[∂Γ[l]/∂x]⋅exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩.
     # At this point |u′[l]⟩ = |u[l]⟩ and |v′[l]⟩ = B[l]|w[l]⟩ = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩.
@@ -86,32 +100,32 @@ function mul_νRe∂M∂x!(
     # Second, evaluate terms from ⟨u[l]|Γ[l]⋅[∂exp(-Δτ⋅V[l])/∂x]⋅Γ[l]†|w[l]⟩.
     # At this point |u′[l]⟩ = Γ[l]†|u[l]⟩ and |v′[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩.
 
-    # check if there are any holstein coupling
+    # check if there are any holstein couplings
     if Nholstein > 0
         # calculate -ν⋅Re[⟨u′|Δτ⋅∂V/∂x|v′⟩]
         _mul_νReΔτ∂V∂x!(νRe∂M∂x, -ν, u′, v′, elph)
     end
 
-    # |u′[l]⟩ := exp(-Δτ⋅V)|u′[l]⟩ so that |u′[l]⟩ = exp(-Δτ⋅V)⋅exp(-Δτ⋅K/2)ᵀ⋅|u[l]⟩
+    # |u′[l]⟩ := exp(-Δτ⋅V[l])|u′[l]⟩ so that |u′[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]†|u[l]⟩
     @. u′ *= expnΔτV
 
-    # |v′[l]⟩ := exp(+Δτ⋅V)|v′[l]⟩ so that |v′[l]⟩ = exp(-Δτ⋅K/2)ᵀ|v[l-1]⟩ now
+    # |v′[l]⟩ := exp(+Δτ⋅V[l])|v′[l]⟩ so that |v′[l]⟩ = Γ[l]†|w[l]⟩
     @. v′ *= inv(expnΔτV)
 
-    # Lastly, evaluate terms from ⟨u[l]|exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅[∂exp(-Δτ⋅K[l]/2)ᵀ/∂x]|v[l-1]⟩.
+    # Lastly, evaluate terms from ⟨u[l]|Γ[l]⋅exp(-Δτ⋅V[l])⋅[∂Γ[l]†/∂x]|w[l]⟩, where Γ[l]† = Γ_1[l]⋯Γ_Nc[l].
 
-    # check if there are any ssh couplings coupling
+    # check if there are any ssh couplings
     if Nssh > 0
-        # iterate over checkerboard colors in reverse order
+        # iterate over checkerboard colors in order, c = 1, …, Nc
         for color in 1:Ncolors
             # calculate -ν⋅Re[⟨u′|Δτ⋅∂Kc/∂x|v′⟩]
             _mul_νReΔτ∂Kc∂x!(νRe∂M∂x, -ν, u′, v′, fermion_det_matrix, elph, Δτ/2, color)
-            # |u′⟩ := exp(-Δτ⋅Kc)|u′⟩
+            # |u′⟩ := Γ_c|u′⟩ = Γ_c†|u′⟩
             checkerboard_lmul!(
                 u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
                 adjoint = false, interval = checkerboard_colors[color]
             )
-            # |v′⟩ := exp(+Δτ⋅Kc)|v′⟩
+            # |v′⟩ := Γ_c⁻¹|v′⟩
             checkerboard_ldiv!(
                 v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
                 adjoint = false, interval = checkerboard_colors[color]
@@ -122,7 +136,7 @@ function mul_νRe∂M∂x!(
     return nothing
 end
 
-# calculate ν⋅⟨u|Re(∂M/∂x)|v⟩
+# calculate ν⋅Re[⟨u|∂M/∂x|v⟩] and add it to νRe∂M∂x
 function mul_νRe∂M∂x!(
     νRe∂M∂x::AbstractMatrix{E},
     ν::E,
@@ -153,45 +167,45 @@ function mul_νRe∂M∂x!(
     # v′[l] = v[l-1]
     circshift!(v′, v, (1,0))
 
-    # v′[l] = -v′[l] = -v[l-1] for l>1
+    # v′[l] = w[l], where w[l] = -v[l-1] for l > 1 and w[1] = +v[Lτ]
     @views @. v′[2:end,:] = -v′[2:end,:]
 
-    # calculate v′[l] = exp(-Δτ⋅K[l])⋅v[l-1]
+    # v′[l] = Γ[l]|w[l]⟩
     checkerboard_lmul!(v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt, adjoint = false)
 
-    # calculate v′[l] = B[l]⋅v[l-1] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])⋅v[l-1]
+    # v′[l] = B[l]|w[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]|w[l]⟩
     @. v′ = expnΔτV * v′
 
     # u′[l] = u[l]
     copyto!(u′, u)
 
-    # Second, evaluate terms from ⟨u[l]|[∂exp(-Δτ⋅V[l])/∂x]⋅exp(-Δτ⋅K[l])|v[l-1]⟩.
-    # At this point |u′[l]⟩ = |u[l]⟩ and |v′[l]⟩ = B[l]|v[l-1]⟩ = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])|v[l-1]⟩.
+    # First, evaluate terms from ⟨u[l]|[∂exp(-Δτ⋅V[l])/∂x]⋅Γ[l]|w[l]⟩.
+    # At this point |u′[l]⟩ = |u[l]⟩ and |v′[l]⟩ = B[l]|w[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]|w[l]⟩.
 
-    # check if there are any holstein coupling
+    # check if there are any holstein couplings
     if Nholstein > 0
         # calculate -ν⋅Re[⟨u′|Δτ⋅∂V/∂x|v′⟩]
         _mul_νReΔτ∂V∂x!(νRe∂M∂x, -ν, u′, v′, elph)
     end
 
-    # Lastly, evaluate terms from ⟨u[l]|exp(-Δτ⋅V[l])⋅[∂exp(-Δτ⋅K[l])/∂x]|v[l-1]⟩.
+    # Second, evaluate terms from ⟨u[l]|exp(-Δτ⋅V[l])⋅[∂Γ[l]/∂x]|w[l]⟩.
 
-    # check if there are any ssh couplings coupling
+    # check if there are any ssh couplings
     if Nssh > 0
-        # |u′[l]⟩ := exp(-Δτ⋅V)|u′[l]⟩ so that |u′[l]⟩ = exp(-Δτ⋅V[l])|u[l]⟩
+        # |u′[l]⟩ := exp(-Δτ⋅V[l])|u′[l]⟩ so that |u′[l]⟩ = exp(-Δτ⋅V[l])|u[l]⟩
         @. u′ = expnΔτV * u′
-        # |v′[l]⟩ := exp(+Δτ⋅V)|v′[l]⟩ so that |v′[l]⟩ = exp(-Δτ⋅K[l])|v[l-1]⟩ now
+        # |v′[l]⟩ := exp(+Δτ⋅V[l])|v′[l]⟩ so that |v′[l]⟩ = Γ[l]|w[l]⟩
         @. v′ = v′ / expnΔτV
-        # iterate over checkerboard colors in reverse order
+        # iterate over checkerboard colors in reverse order, c = Nc, …, 1
         for color in Ncolors:-1:1
             # calculate -ν⋅Re[⟨u′|Δτ⋅∂Kc/∂x|v′⟩]
             _mul_νReΔτ∂Kc∂x!(νRe∂M∂x, -ν, u′, v′, fermion_det_matrix, elph, Δτ, color)
-            # |u′⟩ := exp(-Δτ⋅Kc)ᵀ|u′⟩ = exp(-Δτ⋅Kc)|u′⟩
+            # |u′⟩ := Γ_c|u′⟩ = Γ_c†|u′⟩
             checkerboard_lmul!(
                 u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
                 adjoint = false, interval = checkerboard_colors[color]
             )
-            # |v′⟩ := exp(+Δτ⋅Kc)|v′⟩
+            # |v′⟩ := Γ_c⁻¹|v′⟩
             checkerboard_ldiv!(
                 v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
                 adjoint = false, interval = checkerboard_colors[color]
@@ -203,8 +217,10 @@ function mul_νRe∂M∂x!(
 end
 
 
-# calculate ν⋅⟨u′|Re(Δτ⋅∂Kc/∂x)|v′⟩ where Kc is the kinetic energy matrix associated with
-# one of the checkerboard colors
+# calculate ν⋅Re[⟨u′|Δτ⋅∂Kc/∂x|v′⟩] and add it to νRe∂M∂x, where Kc is the kinetic energy matrix
+# associated with one of the checkerboard colors. Each SSH coupling c modulates the hopping
+# t[j,i] = t̄[j,i] - Σₙ αₙ[c]⋅(x[p′] - x[p])ⁿ, so with K[j,i] = -t[j,i] and K[i,j] = K[j,i]*
+# the derivative with respect to x[p′] is ∂K[j,i]/∂(x[p′] - x[p]) and with respect to x[p] its negative.
 function _mul_νReΔτ∂Kc∂x!(
     νRe∂M∂x::AbstractMatrix{E},
     ν::E,
@@ -230,7 +246,7 @@ function _mul_νReΔτ∂Kc∂x!(
         h_to_c = hopping_to_couplings[h]
         # check if there are any ssh couplings to current hopping
         if !isempty(h_to_c)
-            # iterate over ssh coupling associated with hopping
+            # iterate over ssh couplings associated with hopping
             for c in h_to_c
                 # get the pair of phonons getting coupled
                 p  = coupling_to_phonon[1,c]
@@ -238,14 +254,14 @@ function _mul_νReΔτ∂Kc∂x!(
                 # whether the mass is finite for the two phonon modes
                 finite_mass_p  = isfinite(M[p])
                 finite_mass_p′ = isfinite(M[p′])
-                # get the pair of orbitals that the coupled phonons live on
+                # get the pair of orbitals connected by the hopping
                 i = checkerboard_neighbor_table[1,n]
                 j = checkerboard_neighbor_table[2,n]
                 # iterate over imaginary time slices
                 for l in axes(x,2)
                     # calculate relative phonon position (x′ - x)
                     Δx = x[p′,l] - x[p,l]
-                    # calculate Δτ⋅∂Kc/∂x[j,i]
+                    # calculate Δτ⋅∂Kc[j,i]/∂(x′ - x)
                     ΔτdKcdx_ji = Δτ * (α[c] + 2*α2[c]*Δx + 3*α3[c]*Δx^2 + 4*α4[c]*Δx^3)
                     # calculate ν⋅Re[⟨u′|Δτ⋅∂Kc/∂x|v′⟩]
                     val = ν * real( conj(u′[l,j]) * ΔτdKcdx_ji * v′[l,i] + conj(u′[l,i]) * conj(ΔτdKcdx_ji) * v′[l,j] )
@@ -266,7 +282,7 @@ function _mul_νReΔτ∂Kc∂x!(
 end
 
 
-# calculate ν⋅Re[⟨u′|Δτ⋅∂V/∂x|v′⟩]
+# calculate ν⋅Re[⟨u′|Δτ⋅∂V/∂x|v′⟩] and add it to ν∂M∂x
 function _mul_νReΔτ∂V∂x!(
     ν∂M∂x::AbstractMatrix{E},
     ν::E,
@@ -288,7 +304,7 @@ function _mul_νReΔτ∂V∂x!(
         i = coupling_to_site[c]
         # if phonon mass is finite
         if isfinite(M[p])
-            # iterate over imaginary time slice
+            # iterate over imaginary time slices
             for l in axes(x,2)
                 # calculate Δτ⋅∂V/∂x
                 ΔτdVdx = Δτ * (α[c] + 2*α2[c]*x[p,l] + 3*α3[c]*x[p,l]^2 + 4*α4[c]*x[p,l]^3)
