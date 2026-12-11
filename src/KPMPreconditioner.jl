@@ -1,18 +1,14 @@
 @doc raw"""
     abstract type KPMPreconditioner{T<:Number, E<:AbstractFloat} end
 
-Abstract type representing the KPM preconditioner appearing in the left-preconditioned linear system
+Abstract type representing a KPM preconditioner for the left-preconditioned linear system
 ```math
 P^{-1} \cdot \left[ M^{\dagger} M^{\phantom\dagger} \right] \cdot x = P^{-1} \cdot b
 ```
-that is solved for using the Conjugate Gradient method, where ``M`` is the fermion determinant matrix.
-Here, a KPM preconditioner represents
+that is solved using the conjugate gradient method, where ``M`` is the fermion determinant matrix.
+The preconditioner is
 ```math
-P^{-1} = \left[ \bar{M}^{\dagger} \bar{M}^{\phantom\dagger} \right]^{-1}
-```
-with a Chebyshev expansion in powers of
-```math
-\bar{B} = \frac{1}{L_\tau} \sum_{l=0}^{L_\tau-1} B_l,
+P^{-1} = \left[ \bar{M}^{\dagger} \bar{M}^{\phantom\dagger} \right]^{-1},
 ```
 where
 ```math
@@ -22,41 +18,55 @@ where
     & -\bar{B} & \ddots\\
     &  & \ddots & \ddots\\
     &  &  & -\bar{B} & I
-\end{array}\right).
+\end{array}\right)
 ```
+is the fermion determinant matrix with every propagator matrix ``B_l`` replaced by the same matrix ``\bar{B}``.
+The matrix ``\bar{B}`` has the same form as ``B_l``, but is built from the imaginary-time averages of the
+factors making up ``B_l``, as described in [`SymKPMPreconditioner`](@ref) and [`AsymKPMPreconditioner`](@ref).
+
+As ``\bar{M}`` is the same on every imaginary-time slice, a Fourier transform to fermionic Matsubara frequencies
+block diagonalizes it, with the ``N \times N`` blocks
+```math
+\tilde{M}_n = I - e^{-i\phi_n} \bar{B}, \qquad \phi_n = \frac{\pi(2n-1)}{L_\tau}, \qquad n = 1, \dots, L_\tau.
+```
+The preconditioner is applied by transforming to frequency space, multiplying each block by
+``\left[ \tilde{M}_n^{\dagger} \tilde{M}_n^{\phantom\dagger} \right]^{-1}``, which is evaluated using a
+Chebyshev (KPM) expansion in powers of ``\bar{B}``, and transforming back to imaginary time.
+
+The expansions require bounds ``(\epsilon_{\min}, \epsilon_{\max})`` on the spectrum of ``\bar{B}``, which are estimated
+using Lanczos and then widened by a relative buffer, giving ``\left((1 - r_{\rm buf})\epsilon_{\min}, (1 + r_{\rm buf})\epsilon_{\max}\right)``.
+The expansion order used for frequency ``\phi_n`` is
+```math
+\max\left(1, \left\lfloor (\epsilon_{\max} - \epsilon_{\min}) \left( \frac{a_1}{\phi_n'} + a_2 \right) \right\rfloor \right),
+\qquad \phi_n' = \min(\phi_n, 2\pi - \phi_n),
+```
+evaluated with the widened bounds, so that the order is largest at the lowest frequencies, where ``\tilde{M}_n`` is most poorly conditioned.
+If Lanczos fails, or the bounds are not finite with ``0 < \epsilon_{\min} < \epsilon_{\max}``, then the preconditioner
+is disabled with a warning and acts as the identity until it is next updated.
 """
 abstract type KPMPreconditioner{T<:Number, E<:AbstractFloat} end
 
 @doc raw"""
     mutable struct SymKPMPreconditioner{T, E, Tfft, Tifft} <: KPMPreconditioner{T, E}
 
-Type representing the KPM preconditioner appearing in the left-preconditioned linear system
+Type representing the [`KPMPreconditioner`](@ref) for the fermion determinant matrix
+[`SymFermionDetMatrix`](@ref), defined using the symmetric propagator matrices
 ```math
-P^{-1} \cdot \left[ M^{\dagger} M^{\phantom\dagger} \right] \cdot x = P^{-1} \cdot b
+B_l = \Gamma_l \, e^{-\Delta\tau V_l} \, \Gamma_l^\dagger,
 ```
-that is solved for using the Conjugate Gradient method, where ``M`` is the fermion determinant matrix
-defined using the symmetric propagator definition
+where ``\Gamma_l`` is the checkerboard approximation of ``e^{-\Delta\tau K_l/2}``. Here
 ```math
-B_l = e^{-\Delta\tau K_l/2} e^{-\Delta\tau V_l} e^{-\Delta\tau K_l/2}.
+\bar{B} = \bar{\Gamma} \, \overline{e^{-\Delta\tau V}} \, \bar{\Gamma}^\dagger,
+\qquad \overline{e^{-\Delta\tau V}} = \frac{1}{L_\tau} \sum_{l=1}^{L_\tau} e^{-\Delta\tau V_l},
 ```
-Here, a KPM preconditioner represents
+where ``\bar{\Gamma}`` is the checkerboard matrix built from the imaginary-time averages of the
+``\cosh`` and ``\sinh`` factors making up ``\Gamma_l``. As ``\bar{B}`` is Hermitian,
 ```math
-P^{-1} = \left[ \bar{M}^{\dagger} \bar{M}^{\phantom\dagger} \right]^{-1}
+\left[ \tilde{M}_n^{\dagger} \tilde{M}_n^{\phantom\dagger} \right]^{-1} = f_n(\bar{B}),
+\qquad f_n(b) = \frac{1}{b^2 - 2 b \cos\phi_n + 1},
 ```
-with a Chebyshev expansion in powers of
-```math
-\bar{B} = \frac{1}{L_\tau} \sum_{l=0}^{L_\tau-1} B_l,
-```
-where
-```math
-\bar{M} = \left(\begin{array}{ccccc}
-    I &  &  &  & \bar{B}\\
-    -\bar{B} & I\\
-    & -\bar{B} & \ddots\\
-    &  & \ddots & \ddots\\
-    &  &  & -\bar{B} & I
-\end{array}\right).
-```
+and ``(\epsilon_{\min}, \epsilon_{\max})`` bound the eigenvalues of ``\bar{B}``.
+The expansion order is calculated with ``2a_1`` in place of ``a_1``.
 """
 mutable struct SymKPMPreconditioner{T, E, Tfft, Tifft} <: KPMPreconditioner{T, E}
 
@@ -66,17 +76,17 @@ mutable struct SymKPMPreconditioner{T, E, Tfft, Tifft} <: KPMPreconditioner{T, E
     rbuf::E
     # number of Lanczos iterations used to approximate eigenvalue bounds
     n::Int
-    # controls maximum order of kpm expansion
+    # scales the part of the KPM expansion order growing as 1/ϕₙ at low frequencies
     a1::E
-    # controls minimum order of kpm expansion
+    # scales the frequency-independent part of the KPM expansion order
     a2::E
-    # average propagator matrix
+    # propagator matrix built from imaginary-time averaged factors
     B̄::SymChkbrdPropagator{T, E}
     # type to fourier transform vectors back and forth between τ and ωₙ
     U::FourierTransformer{E, Tfft, Tifft}
-    # phase associated with each frequency
+    # phases ϕₙ = π⋅(2n-1)/Lτ associated with each frequency
     ϕs::Vector{E}
-    # eivenvalue bounds of B̄
+    # bounds on the eigenvalues of B̄
     bounds::Tuple{E, E}
     # order of KPM expansion for each frequency
     order::Vector{Int}
@@ -84,7 +94,7 @@ mutable struct SymKPMPreconditioner{T, E, Tfft, Tifft} <: KPMPreconditioner{T, E
     coefs::Vector{Vector{E}}
     # buffer used to calculate KPM coefficients
     buf::Vector{E}
-    # temporary storage space for KPM coefficient calculation
+    # temporary storage for KPM matrix-vector multiplies
     tmp::Matrix{Complex{E}}
     # vectors for performing Lanczos
     α_lanczos::Vector{E}
@@ -101,33 +111,27 @@ end
 @doc raw"""
     mutable struct AsymKPMPreconditioner{T, E, Tfft, Tifft} <: KPMPreconditioner{T, E}
 
-Type representing the KPM preconditioner appearing in the left-preconditioned linear system
+Type representing the [`KPMPreconditioner`](@ref) for the fermion determinant matrix
+[`AsymFermionDetMatrix`](@ref), defined using the asymmetric propagator matrices
 ```math
-P^{-1} \cdot \left[ M^{\dagger} M^{\phantom\dagger} \right] \cdot x = P^{-1} \cdot b
+B_l = e^{-\Delta\tau V_l} \, \Gamma_l,
 ```
-that is solved for using the Conjugate Gradient method, where ``M`` is the fermion determinant matrix
-defined using the asymmetric propagator definition
+where ``\Gamma_l`` is the checkerboard approximation of ``e^{-\Delta\tau K_l}``. Here
 ```math
-B_l = e^{-\Delta\tau V_l} e^{-\Delta\tau K_l}.
+\bar{B} = \overline{e^{-\Delta\tau V}} \, \bar{\Gamma},
+\qquad \overline{e^{-\Delta\tau V}} = \frac{1}{L_\tau} \sum_{l=1}^{L_\tau} e^{-\Delta\tau V_l},
 ```
-Here, a KPM preconditioner represents
+where ``\bar{\Gamma}`` is the checkerboard matrix built from the imaginary-time averages of the
+``\cosh`` and ``\sinh`` factors making up ``\Gamma_l``. As ``\bar{B}`` is not Hermitian, the preconditioner applies
 ```math
-P^{-1} = \left[ \bar{M}^{\dagger} \bar{M}^{\phantom\dagger} \right]^{-1}
+\left[ \tilde{M}_n^{\dagger} \tilde{M}_n^{\phantom\dagger} \right]^{-1}
+= \tilde{M}_n^{-1} \left[ \tilde{M}_n^{-1} \right]^{\dagger}
+= g_n(\bar{B}) \, \left[ g_n(\bar{B}) \right]^{\dagger},
+\qquad g_n(b) = \frac{1}{1 - e^{-i\phi_n} b},
 ```
-with a Chebyshev expansion in powers of
-```math
-\bar{B} = \frac{1}{L_\tau} \sum_{l=0}^{L_\tau-1} B_l,
-```
-where
-```math
-\bar{M} = \left(\begin{array}{ccccc}
-    I &  &  &  & \bar{B}\\
-    -\bar{B} & I\\
-    & -\bar{B} & \ddots\\
-    &  & \ddots & \ddots\\
-    &  &  & -\bar{B} & I
-\end{array}\right).
-```
+where ``\left[ g_n(\bar{B}) \right]^{\dagger}`` is evaluated as the expansion of ``g_n`` in powers of ``\bar{B}^\dagger``
+with complex conjugated coefficients. Here ``(\epsilon_{\min}, \epsilon_{\max})`` are estimated as the square roots of the
+extremal eigenvalues of ``\bar{B}^\dagger \bar{B}``, i.e. they bound the singular values of ``\bar{B}``.
 """
 mutable struct AsymKPMPreconditioner{T, E, Tfft, Tifft} <: KPMPreconditioner{T, E}
 
@@ -137,17 +141,17 @@ mutable struct AsymKPMPreconditioner{T, E, Tfft, Tifft} <: KPMPreconditioner{T, 
     rbuf::E
     # number of Lanczos iterations used to approximate eigenvalue bounds
     n::Int
-    # controls maximum order of kpm expansion
+    # scales the part of the KPM expansion order growing as 1/ϕₙ at low frequencies
     a1::E
-    # controls minimum order of kpm expansion
+    # scales the frequency-independent part of the KPM expansion order
     a2::E
-    # average propagator matrix
+    # propagator matrix built from imaginary-time averaged factors
     B̄::AsymChkbrdPropagator{T, E}
     # type to fourier transform vectors back and forth between τ and ωₙ
     U::FourierTransformer{E, Tfft, Tifft}
-    # phase associated with each frequency
+    # phases ϕₙ = π⋅(2n-1)/Lτ associated with each frequency
     ϕs::Vector{E}
-    # eigenvalue bounds of B̄
+    # bounds on the singular values of B̄
     bounds::Tuple{E, E}
     # order of KPM expansion for each frequency
     order::Vector{Int}
@@ -155,7 +159,7 @@ mutable struct AsymKPMPreconditioner{T, E, Tfft, Tifft} <: KPMPreconditioner{T, 
     coefs::Vector{Vector{Complex{E}}}
     # buffer used to calculate KPM coefficients
     buf::Vector{E}
-    # temporary storage space for KPM coefficient calculation
+    # temporary storage for KPM matrix-vector multiplies
     tmp::Matrix{Complex{E}}
     # vectors for performing Lanczos
     α_lanczos::Vector{E}
@@ -181,19 +185,22 @@ end
         a2::Real = 1.0
     ) where {T<:Number, E<:AbstractFloat}
 
-Initialize and return an instance of either the [`SymKPMPreconditioner`](@ref) or [`AsymKPMPreconditioner`](@ref) type.
+Initialize and return a [`SymKPMPreconditioner`](@ref) or [`AsymKPMPreconditioner`](@ref) for a
+[`SymFermionDetMatrix`](@ref) or [`AsymFermionDetMatrix`](@ref) respectively. See [`KPMPreconditioner`](@ref)
+for how `rbuf`, `a1` and `a2` determine the spectral bounds and expansion orders, which are converted to the type `E`.
 
 # Arguments
 
-- `fermion_det_matrix::FermionDetMatrix{T}`: Fermion determinant matrix.
+- `fermion_det_matrix::FermionDetMatrix{T,E}`: Fermion determinant matrix.
 
 # Keyword Arguments
 
-- `rng::AbstractRNG = Random.default_rng()`: Random number generator.
-- `rbuf::Real = 0.10`: Relative buffer applied to eigenvalue bounds of ``\bar{B}`` calculated by Lanczos.
-- `n::Int = 20`: Number of Lanczos iterations used to approximate eigenvalue bounds.
-- `a1::Real = 1.0`: Controls maximum order of kpm expansion.
-- `a2::Real = 1.0`: Controls minimum order of kpm expansion.
+- `rng::AbstractRNG = Random.default_rng()`: Random number generator used to initialize Lanczos.
+- `rbuf::Real = 0.10`: Relative buffer ``r_{\rm buf}`` used to widen the bounds on the spectrum of ``\bar{B}`` estimated by Lanczos.
+    When the preconditioner is updated, the expansions are only recalculated if a bound changes by more than ``r_{\rm buf}/2`` relative to its current value.
+- `n::Int = 20`: Number of Lanczos iterations used to estimate the bounds on the spectrum of ``\bar{B}``.
+- `a1::Real = 1.0`: Scales the part of the expansion order that grows as ``1/\phi_n`` at low frequencies.
+- `a2::Real = 1.0`: Scales the frequency-independent part of the expansion order.
 """
 function KPMPreconditioner(
     fermion_det_matrix::FermionDetMatrix{T,E};
@@ -211,7 +218,7 @@ function KPMPreconditioner(
     (; checkerboard_neighbor_table, checkerboard_perm, checkerboard_colors) = fermion_det_matrix
     (Lτ, N) = size(expnΔτV)
 
-    # initialize temporaray storage vectors
+    # initialize temporary storage vectors
     v = zeros(Complex{E}, Lτ, N)
     v′ = zeros(Complex{E}, N, Lτ)
 
@@ -283,7 +290,7 @@ function KPMPreconditioner(
 end
 
 
-# evaluate u′ = P⁻¹⋅u where P is the SymKPMPreconditioner u and u′ are complex vectors
+# evaluate u′ = P⁻¹⋅u, where P is a SymKPMPreconditioner and u and u′ are complex vectors
 function ldiv!(
     u′::AbstractVecOrMat{Complex{T}},
     Pkpm::SymKPMPreconditioner,
@@ -322,7 +329,7 @@ function ldiv!(
             # if expansion order is greater than 1
             if order[n′] > 1
 
-                # evaluate (M̃[ωₙ,ωₙ]ᵀ⋅M̃[ωₙ,ωₙ])⁻¹⋅vₙ
+                # evaluate (M̃ₙ†⋅M̃ₙ)⁻¹⋅vₙ = fₙ(B̄)⋅vₙ
                 kpm_lmul!(B̄, coefs, vₙ, bounds, tmp)
             else
 
@@ -345,7 +352,7 @@ function ldiv!(
     return nothing
 end
 
-# evaluate u′ = P⁻¹⋅u where P is the AsymKPMPreconditioner  u and u′ are complex vectors
+# evaluate u′ = P⁻¹⋅u, where P is an AsymKPMPreconditioner and u and u′ are complex vectors
 function ldiv!(
     u′::AbstractVecOrMat{Complex{T}},
     Pkpm::AsymKPMPreconditioner,
@@ -387,13 +394,14 @@ function ldiv!(
                 coefs_conj = Pkpm.coefs[Lτ-n+1]
                 coefs = Pkpm.coefs[n]
 
-                # evaluate M̃[ωₙ,ωₙ]⁻ᵀ⋅vₙ, a polynomial in B̄† with conjugated coefficients
+                # evaluate M̃ₙ⁻†⋅vₙ = gₙ(B̄)†⋅vₙ, a polynomial in B̄† with conjugated coefficients
                 kpm_lmul!(B̄adj!, coefs_conj, vₙ, bounds, tmp)
 
-                # evaluate M̃[ωₙ,ωₙ]⁻¹⋅(M̃[ωₙ,ωₙ]⁻ᵀ⋅vₙ) = (M̃[ωₙ,ωₙ]ᵀ⋅M̃[ωₙ,ωₙ])⁻¹⋅vₙ
+                # evaluate M̃ₙ⁻¹⋅(M̃ₙ⁻†⋅vₙ) = (M̃ₙ†⋅M̃ₙ)⁻¹⋅vₙ, with M̃ₙ⁻¹ = gₙ(B̄)
                 kpm_lmul!(B̄, coefs, vₙ, bounds, tmp)
             else
 
+                # apply single order expansion, (M̃ₙ†⋅M̃ₙ)⁻¹ ≈ |c₁|²
                 coefs = Pkpm.coefs[n]
                 @. vₙ = abs2(coefs[1]) * vₙ
             end
@@ -445,7 +453,7 @@ function update_preconditioner!(
     # if failed to calculate eigenvalue bounds
     catch e
 
-        # warn that kpm preconditioner has been disable because of failure to calculate eigenvalue bounds
+        # warn that the KPM preconditioner has been disabled because of failure to calculate eigenvalue bounds
         @warn "Preconditioner disabled due to failure to evaluate eigenvalue bounds with Lanczos." exception=(e, catch_backtrace())
 
         # deactivate the preconditioner
@@ -510,7 +518,7 @@ function update_B̄!(B̄::AsymChkbrdPropagator, fermion_det_matrix::AsymFermionD
 end
 
 
-# updates eigenbounds of B̄ using Lanczos
+# estimate bounds on the eigenvalues of B̄ using Lanczos
 function calculate_bounds!(
     Pkpm::SymKPMPreconditioner,
     rng::AbstractRNG
@@ -527,19 +535,18 @@ function calculate_bounds!(
     return ϵ_min, ϵ_max
 end
 
-# updates eigenbounds of B̄ using Lanczos
+# estimate bounds on the singular values of B̄ using Lanczos applied to B̄†⋅B̄
 function calculate_bounds!(
     Pkpm::AsymKPMPreconditioner,
     rng::AbstractRNG
 )
-
 
     (; B̄, α_lanczos, β_lanczos, tmp_lanczos) = Pkpm
 
     v = @view tmp_lanczos[:,6]
     tmp = @view tmp_lanczos[:,1:5]
     randn!(rng, v)
-    f! = (x, y) -> mul_B̄ᵀB̄!(x, B̄, y)
+    f! = (x, y) -> mul_B̄adjB̄!(x, B̄, y)
     symtridiag = lanczos!(α_lanczos, β_lanczos, v, f!, tmp = tmp, rng = rng)
     ϵ_min, ϵ_max = sqrt(eigmin(symtridiag)), sqrt(eigmax(symtridiag))
 
@@ -562,23 +569,22 @@ function mul_B̄adj!(
     return nothing
 end
 
-# evaluate y = B̄ᵀ⋅B̄⋅x
-function mul_B̄ᵀB̄!(
+# evaluate y = B̄†⋅B̄⋅x
+function mul_B̄adjB̄!(
     y::AbstractVector,
     B̄::AsymChkbrdPropagator,
     x::AbstractVector
 )
 
     (; expmΔτV, expmΔτK) = B̄
-    expmΔτKᵀ = adjoint(expmΔτK)
     # y = exp(-Δτ⋅K)⋅x
     mul!(y, expmΔτK, x)
     # y = exp(-2⋅Δτ⋅V)⋅exp(-Δτ⋅K)⋅x
     @. y = abs2(expmΔτV) * y
-    # y = exp(-Δτ⋅K)ᵀ⋅exp(-2⋅Δτ⋅V)⋅exp(-Δτ⋅K)⋅x
-    #   = [exp(-Δτ⋅V)⋅exp(-Δτ⋅K)]ᵀ⋅[exp(-Δτ⋅V)⋅exp(-Δτ⋅K)]⋅x
-    #   = B̄ᵀ⋅B̄⋅x
-    lmul!(expmΔτKᵀ, y)
+    # y = exp(-Δτ⋅K)†⋅exp(-2⋅Δτ⋅V)⋅exp(-Δτ⋅K)⋅x
+    #   = [exp(-Δτ⋅V)⋅exp(-Δτ⋅K)]†⋅[exp(-Δτ⋅V)⋅exp(-Δτ⋅K)]⋅x
+    #   = B̄†⋅B̄⋅x
+    lmul!(adjoint(expmΔτK), y)
 
     return nothing
 end
@@ -610,7 +616,7 @@ function update_kpm_expansion_order!(
     # iterate over frequencies
     for l in eachindex(coefs)
 
-        # calculate new expansion order
+        # calculate new expansion order, using that frequencies ϕ and 2π-ϕ are complex conjugates
         ϕ = ϕs[l]
         ϕ = ϕ > π ? 2π - ϕ : ϕ
         n = max(1, floor(Int, (ϵ_max - ϵ_min)*(a1/ϕ + a2)))
@@ -635,7 +641,8 @@ function update_kpm_expansion_order!(
     return nothing
 end
 
-# update KPM expansion coefficients assuming symmetric propagator matrices
+# update KPM expansion coefficients of fₙ(b) for each frequency, where only the first
+# half of the frequencies are stored as fₙ is unchanged under ϕₙ → 2π-ϕₙ
 function update_kpm_expansion_coefs!(
     Pkpm::SymKPMPreconditioner
 )
@@ -647,20 +654,20 @@ function update_kpm_expansion_coefs!(
     # iterate over frequencies
     for l in 1:Lτo2
 
-        # get order of exapnsion
+        # get order of expansion
         n = order[l]
 
         # get appropriately sized buffer
         buf_2n = @view buf[1:2n]
 
-        # calculate the real part of expansion coefficients
+        # calculate the expansion coefficients, which are real
         kpm_coefs!(coefs[l], b -> f_B̄_sym(b, ϕs[l]), bounds, buf_2n)
     end
 
     return nothing
 end
 
-# update KPM expansion coefficients
+# update KPM expansion coefficients of gₙ(b) for each frequency
 function update_kpm_expansion_coefs!(
     Pkpm::AsymKPMPreconditioner
 )
@@ -672,7 +679,7 @@ function update_kpm_expansion_coefs!(
     # iterate over frequencies
     for l in 1:Lτo2
 
-        # get order of exapnsion
+        # get order of expansion
         n = order[l]
 
         # get appropriately sized buffer
@@ -692,7 +699,7 @@ function update_kpm_expansion_coefs!(
         kpm_coefs!(coefs_n, b -> imag(f_B̄_asym(b , ϕ)), bounds, buf_2n)
         @. coefs[l] += 1im * coefs_n
 
-        # account for complex conjugacy
+        # gₙ(b) for ϕₙ → 2π-ϕₙ is the complex conjugate, as b is real
         @. coefs[Lτ-l+1] = conj(coefs[l])
     end
 
@@ -700,10 +707,10 @@ function update_kpm_expansion_coefs!(
 end
 
 
-# scalar function to approximate using chebyshev expansion for
-# symmetric checkerboard propagator
+# fₙ(b) = 1/|1 - exp(-i⋅ϕ)⋅b|² for real b, the function of B̄ giving (M̃ₙ†⋅M̃ₙ)⁻¹
+# for symmetric propagator matrices
 f_B̄_sym(b, ϕ) = inv(abs2(b) - 2*b*cos(ϕ) + 1)
 
-# scalar function to approximate using chebyshev expansion for
-# asymmetric checkerboard propagator
+# gₙ(b) = 1/(1 - exp(-i⋅ϕ)⋅b), the function of B̄ giving M̃ₙ⁻¹
+# for asymmetric propagator matrices
 f_B̄_asym(b, ϕ) = inv(1.0 - exp(-im*ϕ) * b)

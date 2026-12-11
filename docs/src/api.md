@@ -22,7 +22,7 @@ AsymFermionDetMatrix(::FermionPathIntegral{T, E})  where {T<:Number, E<:Abstract
 
 ```@docs
 KPMPreconditioner
-KPMPreconditioner(::FermionDetMatrix{T}) where {T<:Number, E<:AbstractFloat}
+KPMPreconditioner(::FermionDetMatrix{T,E}) where {T<:Number, E<:AbstractFloat}
 SymKPMPreconditioner
 AsymKPMPreconditioner
 ```
