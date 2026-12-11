@@ -8,10 +8,10 @@
 
 # - `maxiter::Int`: Max number of allowed CG iterations.
 # - `tol::E`: CG tolerance threshold.
-# - `N::Int`: Size of the linear system solver is intended to solve.
+# - `N::Int`: Size of the linear system the solver is intended to solve.
 # - `r::Vector{T}`: Vector to avoid temporary memory allocations.
 # - `p::Vector{T}`: Vector to avoid temporary memory allocations.
-# - `v::Vector{T}`: Vector to avoid temporary memory allocations.
+# - `z::Vector{T}`: Vector to avoid temporary memory allocations.
 # """
 struct ConjugateGradientSolver{T<:Number, E<:AbstractFloat}
     
@@ -28,19 +28,19 @@ end
 #         # ARGUMENTS
 #         v::AbstractArray{T};
 #         # KEYWORD ARGUMENTS
-#         maxiter::Int = length(z),
+#         maxiter::Int = length(v),
 #         tol::E = 1e-8
 #     ) where {T<:Number, E<:AbstractFloat}
 
-# Initialize and return an instance of the type [`ConjugateGradientSolver`].
+# Initialize and return an instance of the type [`ConjugateGradientSolver`](@ref).
 
 # # ARGUMENTS
 
-# - `v::AbstractVector{T}`: A sample vector that used to determine the data type and dimension of the linear system to be solve with CG.
+# - `v::AbstractArray{T}`: A sample array used to determine the data type and dimension of the linear system to be solved with CG.
 
 # # KEYWORD ARGUMENTS
 
-# - `maxiter::Int`: Max number of allowed CG iterations.
+# - `maxiter::Int = length(v)`: Max number of allowed CG iterations.
 # - `tol::E = 1e-8`: CG tolerance threshold.
 # """
 function ConjugateGradientSolver(
@@ -69,7 +69,7 @@ end
 #         P::UniformScaling = I;
 #         # Keyword Arguments
 #         maxiter::Int = cg_solver.maxiter,
-#         tol::E = cg_solver.tol
+#         tol::Real = cg_solver.tol
 #     ) where {T<:Number, E<:AbstractFloat}
 
 #     cg_solve!(
@@ -80,15 +80,19 @@ end
 #         P;
 #         # Keyword Arguments
 #         maxiter::Int = cg_solver.maxiter,
-#         tol::E = cg_solver.tol
+#         tol::Real = cg_solver.tol
 #     ) where {T<:Number, E<:AbstractFloat}
 
-# Solve ``A \cdot x = b`` using the Conjugate Gradient method with
+# Solve ``A \cdot x = b`` for a Hermitian positive-definite matrix ``A`` using the
+# (preconditioned) Conjugate Gradient method, which is equivalent to solving
 # ```math
-# P^{-1} \cdot A \cdot x = P^{-1} \cdot b.
+# P^{-1} \cdot A \cdot x = P^{-1} \cdot b
 # ```
-# with a left preconditioner ``P``. The vector ``x`` is modified in-place,
-# and the number of iterations and final error returned.
+# with a Hermitian positive-definite preconditioner ``P``. The vector ``x`` is modified
+# in-place, with its initial value used as the starting guess unless `x` and `b` are the
+# same array, in which case the initial guess is ``x = 0``. Returns the number of iterations
+# performed and the final relative residual error ``\epsilon = |b - A \cdot x|/|b|``.
+# If ``b = 0`` then ``x = 0`` is returned without iterating.
 # """
 function cg_solve!(
     x::AbstractArray{T},

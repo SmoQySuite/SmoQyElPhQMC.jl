@@ -23,14 +23,6 @@ function reshaped(a::AbstractArray, dims::NTuple{N,Int}) where {N}
     return Base.ReshapedArray(a, dims, ())
 end
 
-# function reshaped(a::AbstractArray{T,M}, dims::NTuple{N,Int}) where {T,N,M}
-#     return (size(a) == dims) ? a : invoke(Base._reshape, Tuple{AbstractArray,typeof(dims)}, a, dims)
-# end
-
-# function reshaped(a::AbstractArray{T,M}, dims...) where {T,M}
-#     return reshaped(a, dims)
-# end
-
 # import function for calculating checkerboard decomposition
 import Checkerboard: checkerboard_decomposition!
 
@@ -56,21 +48,21 @@ using SmoQyKPMCore
 
 include("IterativeSolvers/ConjugateGradient.jl")
 
-# implement function for perform in-place checkerboard matrix-vector multiply
+# implement function for performing in-place checkerboard matrix-vector multiply
 include("checkerboard_matrix_multiply.jl")
 
 # define types for representing fermion determinant matrix
 include("FermionDetMatrix.jl")
 export FermionDetMatrix, SymFermionDetMatrix, AsymFermionDetMatrix
 
-# Define the holstein shift matrix that transform Λ that transforms the
-# fermion determinant matrix to M → M⋅Λ that arrises as a result of parameterizing
-# the holstein interaction g⋅X⋅(n-1).
+# Define the Holstein shift matrix Λ that transforms the
+# fermion determinant matrix as M → M⋅Λ, which arises as a result of parameterizing
+# the Holstein interaction g⋅X⋅(n-1).
 # See Phys. Rev. E 105, 065302 for more information.
 include("holstein_shift_matrix.jl")
 
 # methods for calculating ⟨u|∂M/∂x|v⟩ where ∂M/∂x is the derivative of the fermion determinant matrix
-include("fermion_det_matrix_dervative.jl")
+include("fermion_det_matrix_derivative.jl")
 
 # type to apply unitary transformation to fermion determinant matrix to go from
 # imaginary time to frequency basis
@@ -103,7 +95,7 @@ include("swap_update.jl")
 import SmoQyDQMC: radial_update!
 include("radial_update.jl")
 
-# type of estimate Green's function and Green's function Wick's contractions
+# type to estimate the Green's function and Green's function Wick's contractions
 include("Measurements/GreensEstimator.jl")
 export GreensEstimator
 
