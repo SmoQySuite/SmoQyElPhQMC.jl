@@ -1,20 +1,22 @@
 @doc raw"""
-    struct EFAPFFHMCUpdater{T<:AbstractFloat, PFFT, PIFFT}
+    struct EFAPFFHMCUpdater{T<:Number, E<:AbstractFloat, PFFT, PIFFT}
 
 Type to define how to perform an Hybrid/Hamiltonian Monte Carlo (HMC) updates of the
 phonon fields using a fermionic action formulated by introducing a complex pseudofermion
 field (PFF) `\Phi`. Exact Fourier Acceleration (EFA) is also used to more efficiently sample the
 phonon fields.
 """
-struct EFAPFFHMCUpdater{T<:AbstractFloat, PFFT, PIFFT}
+struct EFAPFFHMCUpdater{T<:Number, E<:AbstractFloat, PFFT, PIFFT}
 
     Nt::Int
-    Δt::T
-    δ::T
-    x0::Matrix{T}
-    p::Matrix{T}
-    ∂S∂x::Matrix{T}
-    efa::SmoQyDQMC.ExactFourierAccelerator{T, PFFT, PIFFT}
+    Δt::E
+    δ::E
+    x0::Matrix{E}
+    p::Matrix{E}
+    ∂S∂x::Matrix{E}
+    efa::SmoQyDQMC.ExactFourierAccelerator{E, PFFT, PIFFT}
+    t0::Vector{T}
+    V0::Vector{E}
 end
 
 
@@ -39,12 +41,15 @@ Initialize an instance of [`EFAPFFHMCUpdater`](@ref) type, defining an EFA-PFF-H
 """
 function EFAPFFHMCUpdater(;
     # Keyword Arguments
-    electron_phonon_parameters::ElectronPhononParameters{T},
+    electron_phonon_parameters::ElectronPhononParameters{T,E},
     Nt::Int,
-    Δt::E = π/(2*Nt),
-    η::E = 0.0,
-    δ::E = 0.05
+    Δt::Real = π/(2*Nt),
+    η::Real = 0.0,
+    δ::Real = 0.05
 ) where {T<:Number, E<:AbstractFloat}
+
+    # convert to the floating point type of the phonon fields
+    Δt, η, δ = E(Δt), E(η), E(δ)
 
     (; β, Δτ, phonon_parameters, x) = electron_phonon_parameters
     (; Ω, M) = phonon_parameters
@@ -60,7 +65,12 @@ function EFAPFFHMCUpdater(;
     # initialize exact fourier accelerator
     efa = SmoQyDQMC.ExactFourierAccelerator(Ω, M, β, Δτ, η)
 
-    return EFAPFFHMCUpdater(Nt, Δt, δ, x0, p, ∂S∂x, efa)
+    # storage for the initial hoppings and on-site energies of the fermion path integral,
+    # sized on the first call to hmc_update!
+    t0 = T[]
+    V0 = E[]
+
+    return EFAPFFHMCUpdater(Nt, Δt, δ, x0, p, ∂S∂x, efa, t0, V0)
 end
 
 
@@ -102,9 +112,9 @@ with exact Fourier acceleration (EFA) used to reduce autocorrelation times.
 function hmc_update!(
     # ARGUMENTS
     electron_phonon_parameters::ElectronPhononParameters{T,E},
-    hmc_updater::EFAPFFHMCUpdater{E};
+    hmc_updater::EFAPFFHMCUpdater{T,E};
     # KEYWORD ARGUMENTS
-    fermion_path_integral::FermionPathIntegral{T,E},
+    fermion_path_integral::FermionPathIntegral{Th,T},
     fermion_det_matrix::FermionDetMatrix{T,E},
     pff_calculator::PFFCalculator{E},
     rng::AbstractRNG,
@@ -116,16 +126,23 @@ function hmc_update!(
     tol_force::E = sqrt(fermion_det_matrix.cgs.tol),
     maxiter::Int = fermion_det_matrix.cgs.maxiter,
     preconditioner = I
-) where {T, E}
+) where {Th<:Number, T<:Number, E<:AbstractFloat}
 
-    (; x0, p, ∂S∂x, efa) = hmc_updater
+    (; x0, p, ∂S∂x, efa, t0, V0) = hmc_updater
     (; x, Δτ, dispersion_parameters, phonon_parameters) = electron_phonon_parameters
 
     # add a bit of noise to the time-step Δt
-    Δt = Δt * (1.0 + (2*rand(rng)-1)*δ)
+    Δt = Δt * (1 + (2*rand(rng, E)-1)*δ)
 
     # record initial phonon configuration
     copyto!(x0, x)
+
+    # record the initial hoppings and on-site energies, the fields of the fermion path integral
+    # that depend on the phonon fields, to restore them exactly if the update is rejected
+    resize!(t0, length(fermion_path_integral.t))
+    resize!(V0, length(fermion_path_integral.V))
+    copyto!(t0, fermion_path_integral.t)
+    copyto!(V0, fermion_path_integral.V)
 
     # sample pseudofermion fields and get initial fermionic action
     Sf = sample_pseudofermion_fields!(
@@ -206,7 +223,7 @@ function hmc_update!(
     end
 
     # initialize variable to record final fermionic action
-    Sf′ = 0.0
+    Sf′ = zero(E)
 
     # proceed with update if numerically stable
     if numerically_stable
@@ -249,14 +266,14 @@ function hmc_update!(
         # calculate change in energy from initial to final state
         ΔH = H′ - H
 
-        # calculate the acceptance probability
-        P = min(1.0, exp(-ΔH))
+        # calculate the acceptance probability, rejecting the update if the energy is not finite
+        P = isfinite(ΔH) ? min(one(E), exp(-ΔH)) : zero(E)
 
     # if numerically unstable
     else
 
         # set acceptance rate to zero
-        P = 0.0
+        P = zero(E)
     end
 
     # determine if update accepted
@@ -265,8 +282,10 @@ function hmc_update!(
     # if update is rejected
     if !(accepted)
 
-        # update fermion path integrals to reflect initial phonon configuration
-        SmoQyDQMC.update!(fermion_path_integral, electron_phonon_parameters, x0, x)
+        # restore the fermion path integral to the initial phonon configuration, copying the recorded
+        # values rather than updating it incrementally, which would give NaN if the phonon fields diverged
+        copyto!(fermion_path_integral.t, t0)
+        copyto!(fermion_path_integral.V, V0)
 
         # update fermion determinant matrix to reflect initial phonon configuration
         update!(fermion_det_matrix, fermion_path_integral)
