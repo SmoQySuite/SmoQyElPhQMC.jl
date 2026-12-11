@@ -4,21 +4,27 @@
         electron_phonon_parameters::ElectronPhononParameters{T,E},
         pff_calculator::PFFCalculator{E};
         # KEYWORD ARGUMENTS
-        fermion_path_integral::FermionPathIntegral{T,E},
+        fermion_path_integral::FermionPathIntegral{Th,T},
         fermion_det_matrix::FermionDetMatrix{T,E},
         rng::AbstractRNG,
         preconditioner = I,
         tol::E = fermion_det_matrix.cgs.tol,
         maxiter::Int = fermion_det_matrix.cgs.maxiter,
         phonon_id::Union{Nothing,Int} = nothing,
-        σ::E = 1.0
-    ) where {T<:Number, E<:AbstractFloat}
+        σ::Real = 1.0
+    ) where {Th<:Number, T<:Number, E<:AbstractFloat}
 
 Perform a radial update to the phonon fields, as described by Algorithm 1 in the paper
 [arXiv:2411.18218](https://arxiv.org/abs/2411.18218).
 Specifically, the proposed update to the phonon fields ``x`` is a rescaling such that
-``x \rightarrow e^{\gamma} x`` where ``\gamma \sim N(0, \sigma/\sqrt{d})`` and ``d`` is
-the number of phonon fields being updated.
+``x \rightarrow e^{\gamma} x``, where ``\gamma`` is sampled from a normal distribution with mean zero and standard deviation
+``\sigma/\sqrt{d}``, and ``d`` is the number of phonon fields being updated, excluding those of phonon modes with infinite mass.
+The update is accepted with probability ``\min\left(1, e^{-\Delta S + d\gamma}\right)``, where ``e^{d\gamma}`` is the Jacobian
+of the rescaling. If `phonon_id = nothing` then all the phonon fields are rescaled, and otherwise only the phonon fields of the
+phonon modes with the ID `phonon_id`. The value of `σ` is converted to the type `E`.
+This function returns a tuple containing `(accepted, iters)`, where `accepted` is a boolean indicating whether
+the update was accepted or rejected, and `iters` is the number of CG iterations performed to calculate the fermionic action.
+New pseudo-fermion fields are sampled at the start of each update.
 """
 function radial_update!(
     # ARGUMENTS
@@ -93,7 +99,7 @@ function radial_update!(
     # calculate the initial bosonic action
     Sb = SmoQyDQMC.bosonic_action(electron_phonon_parameters, holstein_correction = false)
 
-    # Calculate total initial action
+    # calculate total initial action
     S = Sf + Sb
 
     # subtract off the effect of the current phonon configuration on the fermion path integrals
@@ -118,13 +124,13 @@ function radial_update!(
     # update the fermion determinant matrix
     update!(fermion_det_matrix, fermion_path_integral)
 
-    # flag to asses numerical stability
+    # flag to assess numerical stability
     numerically_stable = true
 
     # initialize final fermionic action to zero.
     Sf′ = zero(E)
 
-    # initializer iters to zero
+    # initialize iters to zero
     iters = 0
 
     # Attempt to compute final fermionic action
@@ -140,7 +146,7 @@ function radial_update!(
     catch e
 
         # provide info about failed proposal
-        @info "Failed to evaluate Green's function matrix for proposed state in radial update, update rejected." exception=(e, catch_backtrace())
+        @info "Failed to evaluate fermionic action for proposed state in radial update, update rejected." exception=(e, catch_backtrace())
 
         # record numerical instability
         numerically_stable = false
@@ -149,7 +155,7 @@ function radial_update!(
     # proceed with update if numerically stable
     if numerically_stable
 
-        # calculate the initial bosonic action
+        # calculate the final bosonic action
         Sb′ = SmoQyDQMC.bosonic_action(electron_phonon_parameters, holstein_correction = false)
 
         # calculate total final action

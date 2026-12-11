@@ -4,20 +4,21 @@
         electron_phonon_parameters::ElectronPhononParameters{T,E},
         pff_calculator::PFFCalculator{E};
         # KEYWORD ARGUMENTS
-        fermion_path_integral::FermionPathIntegral{T,E},
+        fermion_path_integral::FermionPathIntegral{Th,T},
         fermion_det_matrix::FermionDetMatrix{T,E},
         rng::AbstractRNG,
         preconditioner = I,
         tol::E = fermion_det_matrix.cgs.tol,
         maxiter::Int = fermion_det_matrix.cgs.maxiter,
         phonon_type_pairs = nothing
-    ) where {T<:Number, E<:AbstractFloat}
+    ) where {Th<:Number, T<:Number, E<:AbstractFloat}
 
-Randomly sample a pairs of phonon modes and exchange the phonon fields associated with the pair of phonon modes.
-The argument `phonon_type_pairs` specifies pairs phonon IDs that are used to randomly samples a pairs of phonon modes.
-If `phonon_type_pairs = nothing`, then all possible pairs of phonon types/IDs are allowed. This function returns a tuple
-containing `(accepted, iters)`, where `accepted` is a boolean indicating whether the update was accepted or rejected, and
-`iters` is the number of CG iterations performed to calculate the fermionic action.
+Randomly sample a pair of phonon modes and propose an update that exchanges the phonon fields associated with them.
+The argument `phonon_type_pairs` specifies the pairs of phonon IDs from which the pair of phonon modes is sampled.
+If `phonon_type_pairs = nothing`, then all possible pairs of phonon IDs are allowed. Phonon modes with infinite mass are never sampled.
+This function returns a tuple containing `(accepted, iters)`, where `accepted` is a boolean indicating whether
+the update was accepted or rejected, and `iters` is the number of CG iterations performed to calculate the fermionic action.
+New pseudo-fermion fields are sampled at the start of each update.
 """
 function swap_update!(
     # ARGUMENTS
@@ -73,7 +74,7 @@ function swap_update!(
     # calculate the initial bosonic action
     Sb = SmoQyDQMC.bosonic_action(electron_phonon_parameters, holstein_correction = false)
 
-    # Calculate total initial action
+    # calculate total initial action
     S = Sf + Sb
 
     # subtract off the effect of the current phonon configuration on the fermion path integrals
@@ -98,13 +99,13 @@ function swap_update!(
     # update the fermion determinant matrix
     update!(fermion_det_matrix, fermion_path_integral)
 
-    # flag to asses numerical stability
+    # flag to assess numerical stability
     numerically_stable = true
 
     # initialize final fermionic action to zero.
     Sf′ = zero(E)
 
-    # initializer iters to zero
+    # initialize iters to zero
     iters = 0
 
     # Attempt to compute final fermionic action
@@ -120,7 +121,7 @@ function swap_update!(
     catch e
 
         # provide info about failed proposal
-        @info "Failed to evaluate Green's function matrix for proposed state in swap update, update rejected." exception=(e, catch_backtrace())
+        @info "Failed to evaluate fermionic action for proposed state in swap update, update rejected." exception=(e, catch_backtrace())
 
         # record numerical instability
         numerically_stable = false
@@ -129,7 +130,7 @@ function swap_update!(
     # proceed with update if numerically stable
     if numerically_stable
 
-        # calculate the initial bosonic action
+        # calculate the final bosonic action
         Sb′ = SmoQyDQMC.bosonic_action(electron_phonon_parameters, holstein_correction = false)
 
         # calculate total final action

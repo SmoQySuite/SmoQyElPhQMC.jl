@@ -4,21 +4,21 @@
         electron_phonon_parameters::ElectronPhononParameters{T,E},
         pff_calculator::PFFCalculator{E};
         # KEYWORD ARGUMENTS
-        fermion_path_integral::FermionPathIntegral{T,E},
+        fermion_path_integral::FermionPathIntegral{Th,T},
         fermion_det_matrix::FermionDetMatrix{T,E},
         rng::AbstractRNG,
         preconditioner = I,
         tol::E = fermion_det_matrix.cgs.tol,
         maxiter::Int = fermion_det_matrix.cgs.maxiter,
         phonon_types = nothing
-    ) where {T<:Number, E<:AbstractFloat}
+    ) where {Th<:Number, T<:Number, E<:AbstractFloat}
 
 Randomly sample a phonon mode in the lattice, and propose an update that reflects all the phonon fields
-associated with that phonon mode ``x \rightarrow -x.`` The argument `phonon_types` specifies the phonon ID's
-that are included for randomly sampling a phonon mode in the lattice to perform a swap update on. If
-`phonon_types = nothing`, then all types of phonon modes are included. This function returns a tuple containing
-`(accepted, iters)`, where `accepted` is a boolean indicating whether the update was accepted or rejected, and
-`iters` is the number of CG iterations performed to calculate the fermionic action.
+associated with that phonon mode, ``x \rightarrow -x``. The argument `phonon_types` specifies the phonon IDs
+from which the phonon mode to reflect is sampled. If `phonon_types = nothing`, then all types of phonon modes are included.
+Phonon modes with infinite mass are never sampled. This function returns a tuple containing `(accepted, iters)`, where `accepted` is a boolean indicating whether
+the update was accepted or rejected, and `iters` is the number of CG iterations performed to calculate the fermionic action.
+New pseudo-fermion fields are sampled at the start of each update.
 """
 function reflection_update!(
     # ARGUMENTS
@@ -73,7 +73,7 @@ function reflection_update!(
     # calculate the initial bosonic action
     Sb = SmoQyDQMC.bosonic_action(electron_phonon_parameters, holstein_correction = false)
 
-    # Calculate total initial action
+    # calculate total initial action
     S = Sf + Sb
 
     # subtract off the effect of the current phonon configuration on the fermion path integrals
@@ -84,7 +84,7 @@ function reflection_update!(
         SmoQyDQMC.update!(fermion_path_integral, ssh_parameters, x, -1)
     end
 
-    # reflection phonon fields for chosen mode
+    # reflect phonon fields for chosen mode
     @. x_i = -x_i
 
     # update the fermion path integrals to reflect new phonon field configuration
@@ -98,13 +98,13 @@ function reflection_update!(
     # update the fermion determinant matrix
     update!(fermion_det_matrix, fermion_path_integral)
 
-    # flag to asses numerical stability
+    # flag to assess numerical stability
     numerically_stable = true
 
     # initialize final fermionic action to zero.
     Sf′ = zero(E)
 
-    # initializer iters to zero
+    # initialize iters to zero
     iters = 0
 
     # Attempt to compute final fermionic action
@@ -120,7 +120,7 @@ function reflection_update!(
     catch e
 
         # provide info about failed proposal
-        @info "Failed to evaluate Green's function matrix for proposed state in reflection update, update rejected." exception=(e, catch_backtrace())
+        @info "Failed to evaluate fermionic action for proposed state in reflection update, update rejected." exception=(e, catch_backtrace())
 
         # record numerical instability
         numerically_stable = false
@@ -129,7 +129,7 @@ function reflection_update!(
     # proceed with update if numerically stable
     if numerically_stable
 
-        # calculate the initial bosonic action
+        # calculate the final bosonic action
         Sb′ = SmoQyDQMC.bosonic_action(electron_phonon_parameters, holstein_correction = false)
 
         # calculate total final action
