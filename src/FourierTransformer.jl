@@ -9,18 +9,15 @@ struct FourierTransformer{T<:AbstractFloat,Tfft<:AbstractFFTs.Plan,Tifft<:Abstra
 end
 
 # initialize fourier transformer
-function FourierTransformer(T::DataType, Lτ::Int, N::Int)
+function FourierTransformer(::Type{T}, Lτ::Int, N::Int) where {T<:AbstractFloat}
 
-    @assert T <: AbstractFloat
-    θ = [exp(-im*π*(l-1)/Lτ) for l in 1:Lτ]
+    θ = Complex{T}[cis(-π*T(l-1)/Lτ) for l in 1:Lτ]
     u = zeros(Complex{T}, Lτ, N)
     fft_plan!  = plan_fft!(u, (1,), flags=FFTW.PATIENT)
     ifft_plan! = plan_ifft!(u, (1,), flags=FFTW.PATIENT)
 
     return FourierTransformer(Lτ, N, θ, fft_plan!, ifft_plan!)
 end
-
-FourierTransformer(v::Matrix{T}) where {T<:Number} = FourierTransformer(real(T), size(v)...)
 
 # evaluate u = U⋅v, τ → ω
 function mul!(
