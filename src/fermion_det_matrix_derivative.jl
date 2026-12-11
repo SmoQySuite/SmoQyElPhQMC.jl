@@ -17,6 +17,9 @@ function mul_νRe∂M∂x!(
     (; Nssh) = ssh_parameters
     (; Nholstein) = holstein_parameters
 
+    # u and v must not share memory with the scratch arrays used below
+    check_no_scratch_alias(fermion_det_matrix, u, v)
+
     u = reshaped(u, size(u′))
     v = reshaped(v, size(v′))
 
@@ -41,41 +44,47 @@ function mul_νRe∂M∂x!(
     # u′[l] = u[l]
     copyto!(u′, u)
 
-    # First, evaluate terms from ⟨u[l]|[∂exp(-Δτ⋅K[l]/2)/dx]⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ|v[l-1]⟩
-    # At this point |u′[l]⟩ = |u[l]⟩ and |v′[l]⟩ = B[l]|v[l-1]⟩ = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]⟩.
+    # Below Γ[l] = Γ_Nc[l]⋯Γ_1[l] ≈ exp(-Δτ⋅K[l]/2) is the checkerboard matrix, the product of the
+    # matrices Γ_c[l] for each checkerboard color c, so that B[l] = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]†.
+    # Γ[l] is not Hermitian, so Γ[l] and Γ[l]† must be distinguished, although each Γ_c[l] is Hermitian.
+    # Below w[l] = ±v[l-1] is the shifted and signed input vector.
 
-    # check if there are any ssh couplings coupling
+    # First, evaluate terms from ⟨u[l]|[∂Γ[l]/∂x]⋅exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩.
+    # At this point |u′[l]⟩ = |u[l]⟩ and |v′[l]⟩ = B[l]|w[l]⟩ = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩.
+    # Either branch below ends with |u′[l]⟩ = Γ[l]†|u[l]⟩ and |v′[l]⟩ = Γ[l]⁻¹⋅B[l]|w[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩.
+
+    # check if there are any ssh couplings
     if Nssh > 0
-        # iterate over checkerboard colors in reverse order
+        # iterate over checkerboard colors in reverse order, c = Nc, …, 1
         for color in Ncolors:-1:1
             # calculate -ν⋅Re[⟨u′|Δτ⋅∂Kc/∂x|v′⟩]
             _mul_νReΔτ∂Kc∂x!(νRe∂M∂x, -ν, u′, v′, fermion_det_matrix, elph, Δτ/2, color)
-            # |u′⟩ := exp(-Δτ⋅Kc)|u′⟩
+            # |u′⟩ := Γ_c|u′⟩ = Γ_c†|u′⟩
             checkerboard_lmul!(
                 u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
                 adjoint = false, interval = checkerboard_colors[color]
             )
-            # |v′⟩ := exp(+Δτ⋅Kc)|v′⟩
+            # |v′⟩ := Γ_c⁻¹|v′⟩
             checkerboard_ldiv!(
                 v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
                 adjoint = false, interval = checkerboard_colors[color]
             )
         end
     else
-        # |u′⟩ := exp(-Δτ⋅K)ᵀ|u′⟩
+        # |u′⟩ := Γ†|u′⟩
         checkerboard_lmul!(
             u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
             adjoint = true
         )
-        # |v′⟩ := exp(+Δτ⋅K)ᵀ|v′⟩
+        # |v′⟩ := Γ⁻¹|v′⟩
         checkerboard_ldiv!(
             v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
-            adjoint = true
+            adjoint = false
         )
     end
 
-    # Second, evaluate terms from ⟨u[l]|exp(-Δτ⋅K[l]/2)⋅[∂exp(-Δτ⋅V[l])/∂x]⋅exp(-Δτ⋅K[l]/2)ᵀ|v[l-1]⟩.
-    # At this point |u′[l]⟩ = exp(-Δτ⋅K[l]/2)⋅|u[l]⟩ and |v′[l]⟩ = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ|v[l-1]⟩.
+    # Second, evaluate terms from ⟨u[l]|Γ[l]⋅[∂exp(-Δτ⋅V[l])/∂x]⋅Γ[l]†|w[l]⟩.
+    # At this point |u′[l]⟩ = Γ[l]†|u[l]⟩ and |v′[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩.
 
     # check if there are any holstein coupling
     if Nholstein > 0
@@ -132,6 +141,9 @@ function mul_νRe∂M∂x!(
     (; Nssh) = ssh_parameters
     (; Nholstein) = holstein_parameters
 
+    # u and v must not share memory with the scratch arrays used below
+    check_no_scratch_alias(fermion_det_matrix, u, v)
+
     u = reshaped(u, size(u′))
     v = reshaped(v, size(v′))
 
@@ -182,7 +194,7 @@ function mul_νRe∂M∂x!(
             # |v′⟩ := exp(+Δτ⋅Kc)|v′⟩
             checkerboard_ldiv!(
                 v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
-                adjoint = true, interval = checkerboard_colors[color]
+                adjoint = false, interval = checkerboard_colors[color]
             )
         end
     end
@@ -283,6 +295,19 @@ function _mul_νReΔτ∂V∂x!(
                 # calculate ν⋅Re[⟨u′|Δτ⋅∂V/∂x|v′⟩]
                 ν∂M∂x[p,l] += ν * real(conj(u′[l,i]) * ΔτdVdx * v′[l,i])
             end
+        end
+    end
+
+    return nothing
+end
+
+# throw an error if any of the arrays share memory with the scratch arrays of the fermion determinant matrix
+function check_no_scratch_alias(fermion_det_matrix::FermionDetMatrix, arrays::AbstractArray...)
+
+    (; tmp1, tmp2) = fermion_det_matrix
+    for a in arrays
+        if Base.mightalias(a, tmp1) || Base.mightalias(a, tmp2)
+            throw(ArgumentError("input arrays must not share memory with fermion_det_matrix.tmp1 or fermion_det_matrix.tmp2"))
         end
     end
 
