@@ -172,13 +172,13 @@ end
 
 @doc raw"""
     KPMPreconditioner(
-        fermion_det_matrix::FermionDetMatrix{T};
+        fermion_det_matrix::FermionDetMatrix{T,E};
         # Keyword Arguments
         rng::AbstractRNG = Random.default_rng(),
-        rbuf::E = 0.10,
+        rbuf::Real = 0.10,
         n::Int = 20,
-        a1::E = 1.0,
-        a2::E = 1.0
+        a1::Real = 1.0,
+        a2::Real = 1.0
     ) where {T<:Number, E<:AbstractFloat}
 
 Initialize and return an instance of either the [`SymKPMPreconditioner`](@ref) or [`AsymKPMPreconditioner`](@ref) type.
@@ -190,20 +190,22 @@ Initialize and return an instance of either the [`SymKPMPreconditioner`](@ref) o
 # Keyword Arguments
 
 - `rng::AbstractRNG = Random.default_rng()`: Random number generator.
-- `rbuf::E = 0.10`: Relative buffer applied to eigenvalue bounds of ``\bar{B}`` calculated by Lanczos.
+- `rbuf::Real = 0.10`: Relative buffer applied to eigenvalue bounds of ``\bar{B}`` calculated by Lanczos.
 - `n::Int = 20`: Number of Lanczos iterations used to approximate eigenvalue bounds.
-- `a1::E = 1.0`: Controls maximum order of kpm expansion.
-- `a2::E = 1.0`: Controls minimum order of kpm expansion.
+- `a1::Real = 1.0`: Controls maximum order of kpm expansion.
+- `a2::Real = 1.0`: Controls minimum order of kpm expansion.
 """
 function KPMPreconditioner(
-    fermion_det_matrix::FermionDetMatrix{T};
+    fermion_det_matrix::FermionDetMatrix{T,E};
     # Keyword Arguments
     rng::AbstractRNG = Random.default_rng(),
-    rbuf::E = 0.10,
+    rbuf::Real = 0.10,
     n::Int = 20,
-    a1::E = 1.0,
-    a2::E = 1.0
+    a1::Real = 1.0,
+    a2::Real = 1.0
 ) where {T<:Number, E<:AbstractFloat}
+
+    rbuf, a1, a2 = E(rbuf), E(a1), E(a2)
 
     (; expnΔτV, coshΔτt, sinhΔτt) = fermion_det_matrix
     (; checkerboard_neighbor_table, checkerboard_perm, checkerboard_colors) = fermion_det_matrix
@@ -229,7 +231,7 @@ function KPMPreconditioner(
     tmp = zeros(Complex{E}, N, 3)
 
     # initialize bounds
-    bounds = (0.0, 0.0)
+    bounds = (zero(E), zero(E))
 
     # vectors for performing Lanczos
     α_lanczos = zeros(E, n)
@@ -246,9 +248,6 @@ function KPMPreconditioner(
     )
 
     if isa(fermion_det_matrix, SymFermionDetMatrix)
-
-        # get half the frequencies
-        Lτo2 = cld(Lτ, 2)
 
         # initialize order of KPM expansion for each frequency
         order = zeros(Int, Lτo2)
@@ -283,73 +282,6 @@ function KPMPreconditioner(
     return Pkpm
 end
 
-
-# evaluate u′ = P⁻¹⋅u where P is the SymKPMPreconditioner u and u′ are real vectors
-function ldiv!(
-    u′::AbstractVecOrMat{T},
-    Pkpm::SymKPMPreconditioner,
-    u::AbstractVecOrMat{T}
-) where {T<:AbstractFloat}
-
-    (; v, v′, B̄, U, bounds, tmp, order) = Pkpm
-    (; Lτ, N) = U
-
-    # reshaped in case vectors as inputs
-    u  = reshaped(u, Lτ, N)
-    u′ = reshaped(u′, Lτ, N)
-
-    # get half the frequencies
-    Lτo2 = cld(Lτ, 2)
-
-    # check if preconditioner is active
-    if Pkpm.active
-
-        # transform τ → ωₙ
-        mul!(v, U, u)
-
-        # v′[r,ω] = v[ω,r]
-        transpose!(v′, v)
-
-        # iterate over frequencies
-        for n in 1:Lτo2
-
-            # get relevant vector
-            vₙ = @view v′[:,n]
-
-            # get coefficients
-            coefs = Pkpm.coefs[n]
-
-            # if expansion order is greater than 1
-            if order[n] > 1
-
-                # evaluate (M̃[ωₙ,ωₙ]ᵀ⋅M̃[ωₙ,ωₙ])⁻¹⋅vₙ
-                kpm_lmul!(B̄, coefs, vₙ, bounds, tmp)
-            else
-
-                # apply single order expansion
-                @. vₙ = coefs * vₙ
-            end
-
-            # account for complex conjugacy
-            @views @. v′[:, Lτ-n+1] = conj(vₙ)
-        end
-
-        # v[ω,r] = v′[r,ω]
-        transpose!(v, v′)
-
-        # transform ωₙ → τ
-        ldiv!(U, v)
-
-        # record result
-        @. u′ = real(v)
-    else
-    
-        # copy u to u′
-        copyto!(u′, u)
-    end
-
-    return nothing
-end
 
 # evaluate u′ = P⁻¹⋅u where P is the SymKPMPreconditioner u and u′ are complex vectors
 function ldiv!(
@@ -413,77 +345,6 @@ function ldiv!(
     return nothing
 end
 
-# evaluate u′ = P⁻¹⋅u where P is the AsymKPMPreconditioner  u and u′ are real vectors
-function ldiv!(
-    u′::AbstractVecOrMat{T},
-    Pkpm::AsymKPMPreconditioner,
-    u::AbstractVecOrMat{T}
-) where {T<:AbstractFloat}
-
-    (; v, v′, B̄, U, bounds, tmp, order) = Pkpm
-    (; Lτ, N) = U
-
-    # reshaped in case vectors as inputs
-    u  = reshaped(u, Lτ, N)
-    u′ = reshaped(u′, Lτ, N)
-
-    # get half the frequencies
-    Lτo2 = cld(Lτ, 2)
-
-    # check if preconditioner is active
-    if Pkpm.active
-
-        # transform τ → ωₙ
-        mul!(v, U, u)
-
-        # v′[r,ω] = v[ω,r]
-        transpose!(v′, v)
-
-        # iterate over frequencies
-        for n in 1:Lτo2
-
-            # get relevant vector
-            vₙ = @view v′[:,n]
-
-            # if expansion order is greater than 1
-            if order[n] > 1
-
-                # get coefficients
-                coefs_conj = Pkpm.coefs[Lτ-n+1]
-                coefs = Pkpm.coefs[n]
-
-                # evaluate M̃[ωₙ,ωₙ]⁻ᵀ⋅vₙ
-                kpm_lmul!(B̄, coefs_conj, vₙ, bounds, tmp)
-
-                # evaluate M̃[ωₙ,ωₙ]⁻¹⋅(M̃[ωₙ,ωₙ]⁻ᵀ⋅vₙ) = (M̃[ωₙ,ωₙ]ᵀ⋅M̃[ωₙ,ωₙ])⁻¹⋅vₙ
-                kpm_lmul!(B̄, coefs, vₙ, bounds, tmp)
-            else
-
-                coefs = Pkpm.coefs[n]
-                @. vₙ = abs2(coefs[1]) * vₙ
-            end
-
-            # account for complex conjugacy
-            @views @. v′[:, Lτ-n+1] = conj(vₙ)
-        end
-
-        # v[ω,r] = v′[r,ω]
-        transpose!(v, v′)
-
-        # transform ωₙ → τ
-        ldiv!(U, v)
-
-        # record result
-        @. u′ = real(v)
-    else
-    
-        # copy u to u′
-        copyto!(u′, u)
-    end
-
-    return nothing
-end
-
 # evaluate u′ = P⁻¹⋅u where P is the AsymKPMPreconditioner  u and u′ are complex vectors
 function ldiv!(
     u′::AbstractVecOrMat{Complex{T}},
@@ -493,6 +354,9 @@ function ldiv!(
 
     (; v, v′, B̄, U, bounds, tmp, order) = Pkpm
     (; Lτ, N) = U
+
+    # evaluates y = B̄†⋅x
+    B̄adj! = (y, x) -> mul_B̄adj!(y, B̄, x)
 
     # reshaped in case vectors as inputs
     u  = reshaped(u, Lτ, N)
@@ -523,8 +387,8 @@ function ldiv!(
                 coefs_conj = Pkpm.coefs[Lτ-n+1]
                 coefs = Pkpm.coefs[n]
 
-                # evaluate M̃[ωₙ,ωₙ]⁻ᵀ⋅vₙ
-                kpm_lmul!(B̄, coefs_conj, vₙ, bounds, tmp)
+                # evaluate M̃[ωₙ,ωₙ]⁻ᵀ⋅vₙ, a polynomial in B̄† with conjugated coefficients
+                kpm_lmul!(B̄adj!, coefs_conj, vₙ, bounds, tmp)
 
                 # evaluate M̃[ωₙ,ωₙ]⁻¹⋅(M̃[ωₙ,ωₙ]⁻ᵀ⋅vₙ) = (M̃[ωₙ,ωₙ]ᵀ⋅M̃[ωₙ,ωₙ])⁻¹⋅vₙ
                 kpm_lmul!(B̄, coefs, vₙ, bounds, tmp)
@@ -562,7 +426,7 @@ function update_preconditioner!(
     # update B̄ propagator matrix
     update_B̄!(B̄, fermion_det_matrix)
 
-    # initialize new eigenvalue bounds to NaN
+    # initialize new eigenvalue bounds to zero
     ϵ_min_new, ϵ_max_new = zero(E), zero(E)
 
     # attempt to calculate eigenvalue bounds
@@ -588,8 +452,12 @@ function update_preconditioner!(
         Pkpm.active = false
     end
 
-    # check if reasonable eigenvalue bounds were found
-    if (0.0 < ϵ_min_new < 1.0) && (1.0 < ϵ_max_new < 2.0) && Pkpm.active
+    # check if valid eigenvalue bounds were found, the eigenvalues of B̄ being positive
+    valid_bounds = isfinite(ϵ_min_new) && isfinite(ϵ_max_new) && (0 < ϵ_min_new < ϵ_max_new)
+    if Pkpm.active && !valid_bounds
+        @warn "Preconditioner disabled due to invalid eigenvalue bounds (ϵ_min, ϵ_max) = ($ϵ_min_new, $ϵ_max_new) for B̄." maxlog=1
+    end
+    if valid_bounds && Pkpm.active
 
         # activate the preconditioner
         Pkpm.active = true
@@ -622,9 +490,10 @@ update_preconditioner!(P, ignore...) = nothing
 # update B̄ propagator matrix
 function update_B̄!(B̄::SymChkbrdPropagator, fermion_det_matrix::SymFermionDetMatrix)
 
-    mean!(B̄.expmΔτV, fermion_det_matrix.expnΔτV')
-    mean!(B̄.expmΔτKo2.coshΔτt, fermion_det_matrix.coshΔτt')
-    mean!(B̄.expmΔτKo2.sinhΔτt, fermion_det_matrix.sinhΔτt')
+    # average over imaginary-time slices, using transpose rather than ' to avoid conjugating sinhΔτt
+    mean!(B̄.expmΔτV, transpose(fermion_det_matrix.expnΔτV))
+    mean!(B̄.expmΔτKo2.coshΔτt, transpose(fermion_det_matrix.coshΔτt))
+    mean!(B̄.expmΔτKo2.sinhΔτt, transpose(fermion_det_matrix.sinhΔτt))
 
     return nothing
 end
@@ -632,9 +501,10 @@ end
 # update B̄ propagator matrix
 function update_B̄!(B̄::AsymChkbrdPropagator, fermion_det_matrix::AsymFermionDetMatrix)
 
-    mean!(B̄.expmΔτV, fermion_det_matrix.expnΔτV')
-    mean!(B̄.expmΔτK.coshΔτt, fermion_det_matrix.coshΔτt')
-    mean!(B̄.expmΔτK.sinhΔτt, fermion_det_matrix.sinhΔτt')
+    # average over imaginary-time slices, using transpose rather than ' to avoid conjugating sinhΔτt
+    mean!(B̄.expmΔτV, transpose(fermion_det_matrix.expnΔτV))
+    mean!(B̄.expmΔτK.coshΔτt, transpose(fermion_det_matrix.coshΔτt))
+    mean!(B̄.expmΔτK.sinhΔτt, transpose(fermion_det_matrix.sinhΔτt))
 
     return nothing
 end
@@ -674,6 +544,22 @@ function calculate_bounds!(
     ϵ_min, ϵ_max = sqrt(eigmin(symtridiag)), sqrt(eigmax(symtridiag))
 
     return ϵ_min, ϵ_max
+end
+
+# evaluate y = B̄†⋅x = exp(-Δτ⋅K)†⋅exp(-Δτ⋅V)⋅x
+function mul_B̄adj!(
+    y::AbstractVector,
+    B̄::AsymChkbrdPropagator,
+    x::AbstractVector
+)
+
+    (; expmΔτV, expmΔτK) = B̄
+    # y = exp(-Δτ⋅V)⋅x
+    @. y = expmΔτV * x
+    # y = exp(-Δτ⋅K)†⋅exp(-Δτ⋅V)⋅x
+    lmul!(adjoint(expmΔτK), y)
+
+    return nothing
 end
 
 # evaluate y = B̄ᵀ⋅B̄⋅x
