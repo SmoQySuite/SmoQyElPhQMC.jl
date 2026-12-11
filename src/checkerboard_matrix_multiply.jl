@@ -4,10 +4,10 @@ function checkerboard_mul!(
     v::AbstractVecOrMat{T},
     neighbor_table::Matrix{Int},
     coshΔτt::Matrix{E},
-    sinhΔτt::Matrix{E};
-    transposed::Bool = false,
+    sinhΔτt::Matrix{F};
+    adjoint::Bool = false,
     interval::UnitRange{Int} = 1:size(neighbor_table,2)
-) where {T<:Number, E<:Number}
+) where {T<:Number, E<:Real, F<:Number}
 
     # copy vector over
     copyto!(v′, v)
@@ -15,7 +15,7 @@ function checkerboard_mul!(
     # perform checkerboard multiply
     checkerboard_lmul!(
         v′, neighbor_table, coshΔτt, sinhΔτt,
-        transposed = transposed, interval = interval
+        adjoint = adjoint, interval = interval
     )
 
     return nothing
@@ -27,10 +27,10 @@ function checkerboard_lmul!(
     v::AbstractVecOrMat{T},
     neighbor_table::Matrix{Int},
     coshΔτt::Matrix{E},
-    sinhΔτt::Matrix{E};
-    transposed::Bool = false,
+    sinhΔτt::Matrix{F};
+    adjoint::Bool = false,
     interval::UnitRange{Int} = 1:size(neighbor_table,2)
-) where {T<:Number, E<:Number}
+) where {T<:Number, E<:Real, F<:Number}
 
     # number of imaginary-time slice
     Lτ = size(coshΔτt, 1)
@@ -41,8 +41,11 @@ function checkerboard_lmul!(
     # reshaped if vector to matrix
     u = (ndims(v) == 2) ? v : reshaped(v, (Lτ, N))
 
-    # if transposed, then reverse the order the hoppings are iterated over
-    if transposed
+    # check array sizes are consistent before using @inbounds
+    check_checkerboard_sizes(u, neighbor_table, coshΔτt, sinhΔτt, interval)
+
+    # if adjoint, then reverse the order the hoppings are iterated over
+    if adjoint
         interval = reverse(interval)
     end
 
@@ -78,10 +81,10 @@ function checkerboard_ldiv!(
     v::AbstractVecOrMat{T},
     neighbor_table::Matrix{Int},
     coshΔτt::Matrix{E},
-    sinhΔτt::Matrix{E};
-    transposed::Bool = false,
+    sinhΔτt::Matrix{F};
+    adjoint::Bool = false,
     interval::UnitRange{Int} = 1:size(neighbor_table,2)
-) where {T<:Number, E<:Number}
+) where {T<:Number, E<:Real, F<:Number}
 
     # copy vector
     copyto!(v′, v)
@@ -89,7 +92,7 @@ function checkerboard_ldiv!(
     # perform checkerboard multiply
     checkerboard_ldiv!(
         v′, neighbor_table, coshΔτt, sinhΔτt,
-        transposed = transposed, interval = interval
+        adjoint = adjoint, interval = interval
     )
 
     return nothing
@@ -100,10 +103,10 @@ function checkerboard_ldiv!(
     v::AbstractVecOrMat{T},
     neighbor_table::Matrix{Int},
     coshΔτt::Matrix{E},
-    sinhΔτt::Matrix{E};
-    transposed::Bool = false,
+    sinhΔτt::Matrix{F};
+    adjoint::Bool = false,
     interval::UnitRange{Int} = 1:size(neighbor_table,2)
-) where {T<:Number, E<:Number}
+) where {T<:Number, E<:Real, F<:Number}
 
     # number of imaginary-time slice
     Lτ = size(coshΔτt, 1)
@@ -114,8 +117,11 @@ function checkerboard_ldiv!(
     # reshaped if vector to matrix
     u = (ndims(v) == 2) ? v : reshaped(v, (Lτ, N))
 
-    # if not transposed, then reverse the order the hoppings are iterated over
-    if !transposed
+    # check array sizes are consistent before using @inbounds
+    check_checkerboard_sizes(u, neighbor_table, coshΔτt, sinhΔτt, interval)
+
+    # if not adjoint, then reverse the order the hoppings are iterated over
+    if !adjoint
         interval = reverse(interval)
     end
 
@@ -139,6 +145,35 @@ function checkerboard_ldiv!(
             u_i[l] = c_ij * u_li - s_ij * u_lj
             u_j[l] = c_ij * u_lj - conj(s_ij) * u_li
         end
+    end
+
+    return nothing
+end
+
+# check that the arrays passed to a checkerboard multiply have consistent sizes,
+# so that the @inbounds loops cannot read or write out of bounds
+function check_checkerboard_sizes(
+    u::AbstractMatrix,
+    neighbor_table::Matrix{Int},
+    coshΔτt::Matrix,
+    sinhΔτt::Matrix,
+    interval::UnitRange{Int}
+)
+
+    if size(coshΔτt) != size(sinhΔτt)
+        throw(DimensionMismatch("size(coshΔτt) = $(size(coshΔτt)) does not equal size(sinhΔτt) = $(size(sinhΔτt))"))
+    end
+    if size(neighbor_table, 1) != 2 || size(neighbor_table, 2) != size(coshΔτt, 2)
+        throw(DimensionMismatch("size(neighbor_table) = $(size(neighbor_table)) is inconsistent with $(size(coshΔτt, 2)) hoppings"))
+    end
+    if size(u, 1) != size(coshΔτt, 1)
+        throw(DimensionMismatch("vector has $(size(u, 1)) imaginary-time slices, expected $(size(coshΔτt, 1))"))
+    end
+    if !isempty(interval) && (first(interval) < 1 || last(interval) > size(coshΔτt, 2))
+        throw(DimensionMismatch("interval = $(interval) is outside the hopping range $(axes(coshΔτt, 2))"))
+    end
+    if !isempty(neighbor_table) && (minimum(neighbor_table) < 1 || maximum(neighbor_table) > size(u, 2))
+        throw(DimensionMismatch("neighbor_table references orbitals outside 1:$(size(u, 2))"))
     end
 
     return nothing

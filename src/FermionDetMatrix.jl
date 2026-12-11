@@ -44,7 +44,7 @@ approximated using the non-hermitian checkerboard approximation.
 struct SymFermionDetMatrix{T<:Number, E<:AbstractFloat} <: FermionDetMatrix{T,E}
 
     expnΔτV::Matrix{E}
-    coshΔτt::Matrix{T}
+    coshΔτt::Matrix{E}
     sinhΔτt::Matrix{T}
     checkerboard_neighbor_table::Matrix{Int}
     checkerboard_perm::Vector{Int}
@@ -76,7 +76,7 @@ function SymFermionDetMatrix(
 
     # allocate arrays
     expnΔτV = zeros(real(T), Lτ, N)
-    coshΔτt = zeros(T, Lτ, Nh)
+    coshΔτt = zeros(E, Lτ, Nh)
     sinhΔτt = zeros(T, Lτ, Nh)
 
     # allocate temorary storage vector
@@ -137,7 +137,7 @@ represented using the non-hermitian checkerboard approximation.
 struct AsymFermionDetMatrix{T<:Number, E<:AbstractFloat} <: FermionDetMatrix{T,E}
 
     expnΔτV::Matrix{E}
-    coshΔτt::Matrix{T}
+    coshΔτt::Matrix{E}
     sinhΔτt::Matrix{T}
     checkerboard_neighbor_table::Matrix{Int}
     checkerboard_perm::Vector{Int}
@@ -169,7 +169,7 @@ function AsymFermionDetMatrix(
 
     # allocate arrays
     expnΔτV = zeros(real(T), Lτ, N)
-    coshΔτt = zeros(T, Lτ, Nh)
+    coshΔτt = zeros(E, Lτ, Nh)
     sinhΔτt = zeros(T, Lτ, Nh)
 
     # allocate temorary storage vector
@@ -400,7 +400,7 @@ function mul_M!(
     # v′[l] = exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
     checkerboard_lmul!(
         u′, checkerboard_neighbor_table,  coshΔτt, sinhΔτt,
-        transposed = true, interval = 1:size(checkerboard_neighbor_table, 2)
+        adjoint = true, interval = 1:size(checkerboard_neighbor_table, 2)
     )
 
     # v′[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
@@ -409,7 +409,7 @@ function mul_M!(
     # v′[l] = B[l]⋅v[l-1] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
     checkerboard_lmul!(
         u′, checkerboard_neighbor_table,  coshΔτt, sinhΔτt,
-        transposed = false, interval = 1:size(checkerboard_neighbor_table, 2)
+        adjoint = false, interval = 1:size(checkerboard_neighbor_table, 2)
     )
 
     # iterate over orbitals
@@ -445,7 +445,7 @@ function mul_M!(
     # v′[l] = exp(-Δτ⋅K[l])⋅v[l-1]
     checkerboard_lmul!(
         u′, checkerboard_neighbor_table,  coshΔτt, sinhΔτt,
-        transposed = false, interval = 1:size(checkerboard_neighbor_table, 2)
+        adjoint = false, interval = 1:size(checkerboard_neighbor_table, 2)
     )
 
     # v′[l] = B[l]⋅v[l-1] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])⋅v[l-1]
@@ -496,7 +496,7 @@ function mul_Mt!(
     # v′[l] = exp(-Δτ⋅K[l]/2)ᵀ⋅v[l]
     checkerboard_mul!(
         u′, u, checkerboard_neighbor_table,  coshΔτt, sinhΔτt,
-        transposed = true, interval = 1:size(checkerboard_neighbor_table, 2)
+        adjoint = true, interval = 1:size(checkerboard_neighbor_table, 2)
     )
 
     # v′[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l]
@@ -505,7 +505,7 @@ function mul_Mt!(
     # v′[l] = Bᵀ[l]⋅v[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l]
     checkerboard_lmul!(
         u′, checkerboard_neighbor_table,  coshΔτt, sinhΔτt,
-        transposed = false, interval = 1:size(checkerboard_neighbor_table, 2)
+        adjoint = false, interval = 1:size(checkerboard_neighbor_table, 2)
     )
 
     # iterate over orbitals
@@ -543,7 +543,7 @@ function mul_Mt!(
     # v′[l] = Bᵀ[l]⋅v[l] = exp(-Δτ⋅K[l])ᵀ⋅exp(-Δτ⋅V[l])⋅v[l]
     checkerboard_lmul!(
         u′, checkerboard_neighbor_table,  coshΔτt, sinhΔτt,
-        transposed = true, interval = 1:size(checkerboard_neighbor_table, 2)
+        adjoint = true, interval = 1:size(checkerboard_neighbor_table, 2)
     )
 
     # iterate over orbitals

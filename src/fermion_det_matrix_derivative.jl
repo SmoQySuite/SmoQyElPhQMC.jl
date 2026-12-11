@@ -30,13 +30,13 @@ function mul_νRe∂M∂x!(
     @views @. v′[2:end,:] = -v′[2:end,:]
 
     # calculate v′[l] = exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
-    checkerboard_lmul!(v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt, transposed = true)
+    checkerboard_lmul!(v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt, adjoint = true)
 
     # calculate v′[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
     @. v′ = expnΔτV * v′
 
     # calculate v′[l] = B[l]⋅v[l-1] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
-    checkerboard_lmul!(v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt, transposed = false)
+    checkerboard_lmul!(v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt, adjoint = false)
 
     # u′[l] = u[l]
     copyto!(u′, u)
@@ -53,24 +53,24 @@ function mul_νRe∂M∂x!(
             # |u′⟩ := exp(-Δτ⋅Kc)|u′⟩
             checkerboard_lmul!(
                 u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
-                transposed = false, interval = checkerboard_colors[color]
+                adjoint = false, interval = checkerboard_colors[color]
             )
             # |v′⟩ := exp(+Δτ⋅Kc)|v′⟩
             checkerboard_ldiv!(
                 v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
-                transposed = false, interval = checkerboard_colors[color]
+                adjoint = false, interval = checkerboard_colors[color]
             )
         end
     else
         # |u′⟩ := exp(-Δτ⋅K)ᵀ|u′⟩
         checkerboard_lmul!(
             u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
-            transposed = true
+            adjoint = true
         )
         # |v′⟩ := exp(+Δτ⋅K)ᵀ|v′⟩
         checkerboard_ldiv!(
             v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
-            transposed = true
+            adjoint = true
         )
     end
 
@@ -100,12 +100,12 @@ function mul_νRe∂M∂x!(
             # |u′⟩ := exp(-Δτ⋅Kc)|u′⟩
             checkerboard_lmul!(
                 u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
-                transposed = false, interval = checkerboard_colors[color]
+                adjoint = false, interval = checkerboard_colors[color]
             )
             # |v′⟩ := exp(+Δτ⋅Kc)|v′⟩
             checkerboard_ldiv!(
                 v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
-                transposed = false, interval = checkerboard_colors[color]
+                adjoint = false, interval = checkerboard_colors[color]
             )
         end
     end
@@ -145,7 +145,7 @@ function mul_νRe∂M∂x!(
     @views @. v′[2:end,:] = -v′[2:end,:]
 
     # calculate v′[l] = exp(-Δτ⋅K[l])⋅v[l-1]
-    checkerboard_lmul!(v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt, transposed = false)
+    checkerboard_lmul!(v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt, adjoint = false)
 
     # calculate v′[l] = B[l]⋅v[l-1] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])⋅v[l-1]
     @. v′ = expnΔτV * v′
@@ -177,12 +177,12 @@ function mul_νRe∂M∂x!(
             # |u′⟩ := exp(-Δτ⋅Kc)ᵀ|u′⟩ = exp(-Δτ⋅Kc)|u′⟩
             checkerboard_lmul!(
                 u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
-                transposed = false, interval = checkerboard_colors[color]
+                adjoint = false, interval = checkerboard_colors[color]
             )
             # |v′⟩ := exp(+Δτ⋅Kc)|v′⟩
             checkerboard_ldiv!(
                 v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
-                transposed = true, interval = checkerboard_colors[color]
+                adjoint = true, interval = checkerboard_colors[color]
             )
         end
     end
