@@ -1,4 +1,26 @@
-# perform matrix-vector multiply with checkerboard matrix
+# Checkerboard matrix-vector multiplies.
+#
+# Each hopping h connects a pair of orbitals (i,j). On imaginary-time slice l it acts
+# on the (i,j) subspace as the Hermitian 2×2 matrix
+#
+#   B_h = [ c   s ]      c = coshΔτt[l,h] = cosh(Δτ⋅|t|),
+#         [ s*  c ],     s = sinhΔτt[l,h] = (t*/|t|)⋅sinh(Δτ⋅|t|),
+#
+# and as the identity on every other orbital, where t is the hopping amplitude on slice l.
+# The checkerboard matrix applied to the hoppings h ∈ interval = [h₁, h₂] is
+#
+#   Γ = B_{h₂} ⋯ B_{h₁},
+#
+# so B_{h₁} is applied to a vector first. Since each B_h is Hermitian, the adjoint
+# Γ† = B_{h₁} ⋯ B_{h₂} is applied by iterating over the hoppings in reverse order.
+# Because c² - |s|² = 1, the inverse B_h⁻¹ is given by replacing s → -s, so that
+# Γ⁻¹ = B_{h₁}⁻¹ ⋯ B_{h₂}⁻¹ and (Γ†)⁻¹ = B_{h₂}⁻¹ ⋯ B_{h₁}⁻¹.
+#
+# Vectors are stored as Lτ×N arrays, or as vectors of length Lτ⋅N with the imaginary-time
+# index running fastest, where N is the number of orbitals. The same Γ (with time-dependent
+# hoppings) is applied independently on every imaginary-time slice.
+
+# evaluate v′ = Γ⋅v, or v′ = Γ†⋅v if adjoint = true
 function checkerboard_mul!(
     v′::AbstractVecOrMat{T},
     v::AbstractVecOrMat{T},
@@ -22,7 +44,7 @@ function checkerboard_mul!(
 end
 
 
-# checkerboard left multiply
+# evaluate v = Γ⋅v in-place, or v = Γ†⋅v if adjoint = true
 function checkerboard_lmul!(
     v::AbstractVecOrMat{T},
     neighbor_table::Matrix{Int},
@@ -32,19 +54,19 @@ function checkerboard_lmul!(
     interval::UnitRange{Int} = 1:size(neighbor_table,2)
 ) where {T<:Number, E<:Real, F<:Number}
 
-    # number of imaginary-time slice
+    # number of imaginary-time slices
     Lτ = size(coshΔτt, 1)
     
     # number of orbitals in lattice
     N = length(v) ÷ Lτ
 
-    # reshaped if vector to matrix
+    # reshape vector into matrix if needed
     u = (ndims(v) == 2) ? v : reshaped(v, (Lτ, N))
 
     # check array sizes are consistent before using @inbounds
     check_checkerboard_sizes(u, neighbor_table, coshΔτt, sinhΔτt, interval)
 
-    # if adjoint, then reverse the order the hoppings are iterated over
+    # Γ† = B_{h₁} ⋯ B_{h₂}, so reverse the order the hoppings are applied in
     if adjoint
         interval = reverse(interval)
     end
@@ -54,14 +76,14 @@ function checkerboard_lmul!(
         # get the pair of orbitals connected by hopping h
         i = neighbor_table[1, h]
         j = neighbor_table[2, h]
-        # construct relevant views
+        # construct views
         u_i = @view u[:,i]
         u_j = @view u[:,j]
         c = @view coshΔτt[:,h]
         s = @view sinhΔτt[:,h]
-        # iterate over imaginary-time slice
+        # iterate over imaginary-time slices
         @simd for l in eachindex(u_i)
-            # update vector elements
+            # apply B_h to the (i,j) pair of vector elements
             u_li = u_i[l]
             u_lj = u_j[l]
             c_ij = c[l]
@@ -75,7 +97,7 @@ function checkerboard_lmul!(
 end
 
 
-# left multiply by inverse of checkerboard matrix
+# evaluate v′ = Γ⁻¹⋅v, or v′ = (Γ†)⁻¹⋅v if adjoint = true
 function checkerboard_ldiv!(
     v′::AbstractVecOrMat{T},
     v::AbstractVecOrMat{T},
@@ -89,7 +111,7 @@ function checkerboard_ldiv!(
     # copy vector
     copyto!(v′, v)
 
-    # perform checkerboard multiply
+    # perform inverse checkerboard multiply
     checkerboard_ldiv!(
         v′, neighbor_table, coshΔτt, sinhΔτt,
         adjoint = adjoint, interval = interval
@@ -98,7 +120,7 @@ function checkerboard_ldiv!(
     return nothing
 end
 
-# left multiply by inverse of checkerboard matrix
+# evaluate v = Γ⁻¹⋅v in-place, or v = (Γ†)⁻¹⋅v if adjoint = true
 function checkerboard_ldiv!(
     v::AbstractVecOrMat{T},
     neighbor_table::Matrix{Int},
@@ -108,19 +130,19 @@ function checkerboard_ldiv!(
     interval::UnitRange{Int} = 1:size(neighbor_table,2)
 ) where {T<:Number, E<:Real, F<:Number}
 
-    # number of imaginary-time slice
+    # number of imaginary-time slices
     Lτ = size(coshΔτt, 1)
     
     # number of orbitals in lattice
     N = length(v) ÷ Lτ
 
-    # reshaped if vector to matrix
+    # reshape vector into matrix if needed
     u = (ndims(v) == 2) ? v : reshaped(v, (Lτ, N))
 
     # check array sizes are consistent before using @inbounds
     check_checkerboard_sizes(u, neighbor_table, coshΔτt, sinhΔτt, interval)
 
-    # if not adjoint, then reverse the order the hoppings are iterated over
+    # Γ⁻¹ = B_{h₁}⁻¹ ⋯ B_{h₂}⁻¹, so reverse the order the hoppings are applied in
     if !adjoint
         interval = reverse(interval)
     end
@@ -135,9 +157,9 @@ function checkerboard_ldiv!(
         u_j = @view u[:,j]
         c = @view coshΔτt[:,h]
         s = @view sinhΔτt[:,h]
-        # iterate over imaginary-time slice
+        # iterate over imaginary-time slices
         @simd for l in eachindex(u_i)
-            # update vector elements
+            # apply B_h⁻¹ to the (i,j) pair of vector elements
             u_li = u_i[l]
             u_lj = u_j[l]
             c_ij = c[l]
