@@ -47,7 +47,7 @@ function ConjugateGradientSolver(
     # ARGUMENTS
     v::AbstractArray{T};
     # KEYWORD ARGUMENTS
-    maxiter::Int = length(z),
+    maxiter::Int = length(v),
     tol::E = 1e-8
 ) where {T<:Number, E<:AbstractFloat}
 
@@ -98,7 +98,7 @@ function cg_solve!(
     P::UniformScaling = I;
     # Keyword Arguments
     maxiter::Int = cg_solver.maxiter,
-    tol::E = cg_solver.tol
+    tol::Real = cg_solver.tol
 ) where {T<:Number, E<:AbstractFloat}
     
     (; r, p, z) = cg_solver
@@ -107,6 +107,12 @@ function cg_solve!(
     
     # |b|
     normb = norm(b)
+
+    # if b = 0 then the solution is x = 0
+    if iszero(normb)
+        fill!(x, zero(T))
+        return 0, zero(normb)
+    end
 
     # if x and b refer to same array in memory
     if x === b
@@ -124,10 +130,10 @@ function cg_solve!(
     copyto!(p,r)
 
     # r₀⋅r₀
-    rdotr = dot(r,r)
+    rdotr = real(dot(r,r))
 
     # calculate initial tolerance
-    ϵ = norm(r)/normb
+    ϵ = sqrt(rdotr)/normb
 
     # check if linear system is already solved
     if ϵ < tol
@@ -146,8 +152,11 @@ function cg_solve!(
         # rⱼ₊₁ = rⱼ - αⱼ⋅A⋅pⱼ
         axpy!(-α,z,r)
 
+        # rⱼ₊₁⋅rⱼ₊₁
+        new_rdotr = real(dot(r,r))
+
         # ϵ = |rⱼ₊₁|/|b| = |b-A⋅xⱼ₊₁|/|b|
-        ϵ = norm(r)/normb
+        ϵ = sqrt(new_rdotr)/normb
         
         # check stop criteria
         if ϵ < tol
@@ -155,7 +164,6 @@ function cg_solve!(
         end
         
         # βⱼ = (rⱼ₊₁⋅rⱼ₊₁)/(rⱼ⋅rⱼ)
-        new_rdotr = dot(r,r)
         β = new_rdotr/rdotr
         rdotr = new_rdotr
         
@@ -174,7 +182,7 @@ function cg_solve!(
     P;
     # Keyword Arguments
     maxiter::Int = cg_solver.maxiter,
-    tol::E = cg_solver.tol
+    tol::Real = cg_solver.tol
 ) where {T<:Number, E<:AbstractFloat}
     
     (; r, p, z) = cg_solver
@@ -183,6 +191,12 @@ function cg_solve!(
     
     # |b|
     normb = norm(b)
+
+    # if b = 0 then the solution is x = 0
+    if iszero(normb)
+        fill!(x, zero(T))
+        return 0, zero(normb)
+    end
 
     # if x and b refer to same array in memory
     if x === b
@@ -196,6 +210,14 @@ function cg_solve!(
         axpby!(1.0,b,-1.0,r)
     end
     
+    # calculate initial tolerance
+    ϵ = norm(r)/normb
+
+    # check if linear system is already solved
+    if ϵ < tol
+        return 0, ϵ
+    end
+
     # z₀ = P⁻¹⋅r₀ = P⁻¹⋅(b - A⋅x₀)
     ldiv!(z,P,r)
     
@@ -204,14 +226,6 @@ function cg_solve!(
 
     # r₀⋅z₀
     rdotz = dot(r,z)
-
-    # calculate initial tolerance
-    ϵ = norm(r)/normb
-
-    # check if linear system is already solved
-    if ϵ < tol
-        return 0, ϵ
-    end
     
     @inbounds for iter in 1:maxiter
         

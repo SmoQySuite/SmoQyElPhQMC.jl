@@ -6,7 +6,6 @@ using FFTW
 using Random
 using Statistics
 using ShiftedArrays
-using CircularArrays
 using StaticArrays
 using PkgVersion
 
@@ -17,7 +16,12 @@ const SMOQYELPHQMC_VERSION = PkgVersion.@Version 0
 # Discussion found at: https://github.com/JuliaLang/julia/issues/36313
 reshaped(a::AbstractArray, dims...) = reshaped(a, dims)
 reshaped(a::Base.ReshapedArray, dims::NTuple{N,Int}) where {N} = reshaped(a.parent, dims)
-reshaped(a::AbstractArray, dims::NTuple{N,Int}) where {N} = Base.ReshapedArray(a, dims, ())
+function reshaped(a::AbstractArray, dims::NTuple{N,Int}) where {N}
+    if length(a) != prod(dims)
+        throw(DimensionMismatch("cannot reshape array of size $(size(a)) to size $(dims)"))
+    end
+    return Base.ReshapedArray(a, dims, ())
+end
 
 # function reshaped(a::AbstractArray{T,M}, dims::NTuple{N,Int}) where {T,N,M}
 #     return (size(a) == dims) ? a : invoke(Base._reshape, Tuple{AbstractArray,typeof(dims)}, a, dims)
