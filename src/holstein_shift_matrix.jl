@@ -1,4 +1,15 @@
-# calculate matrix elements Λₗₙ = (2δₗ - 1)⋅exp(+Δτ⋅(α⋅xₗₚ + α₃⋅xₗₚ³)/2)
+# The Holstein shift matrix Λ transforms the fermion determinant matrix as M → A = M⋅Λ, which
+# arises from the particle-hole symmetric form of the Holstein coupling
+#   (α⋅X + α₃⋅X³)⋅(n - 1/2) + (α₂⋅X² + α₄⋅X⁴)⋅n,
+# where only the odd powers of X multiply the -1/2 shift. See Phys. Rev. E 105, 065302.
+#
+# Λ = P⋅D is the product of a cyclic shift in imaginary time, (P⋅w)[l] = w[l+1] for l < Lτ
+# and (P⋅w)[Lτ] = w[1], with a diagonal matrix stored as the Lτ×N array Λ[l,i], where
+#   Λ[l,i] = s[l] ⋅ ∏ exp(+Δτ⋅(α⋅x[p,l] + α₃⋅x[p,l]³)/2),   s[1] = +1,   s[l] = -1 for l > 1,
+# and the product runs over the particle-hole symmetric Holstein couplings acting on orbital i,
+# each with its own coupling constants α, α₃ and phonon mode p. Because Λ is real, Λᵀ = Λ†.
+
+# calculate the diagonal elements Λ[l,i] of the Holstein shift matrix
 function update_Λ!(
     Λ::AbstractMatrix{E},
     electron_phonon_parameters::ElectronPhononParameters{T,E}
@@ -17,7 +28,7 @@ function update_Λ!(
         Nunitcells = Nholstein ÷ nholstein
         # iterate over types of holstein coupling
         for nhol in 1:nholstein
-            # if holstein coupling is shiffted
+            # if the holstein coupling uses the particle-hole symmetric form
             if ph_sym_form[nhol]
                 # iterate over unit cells
                 for uc in 1:Nunitcells
@@ -54,7 +65,7 @@ function mul_Λ!(
     v  = reshaped(u, size(Λ))
     # length of imaginary-time axis
     Lτ = size(Λ, 1)
-    # iterate of orbitals
+    # iterate over orbitals
     @inbounds for n in axes(Λ,2)
         # record the v[1,n] vector element
         v_1_n = v[1,n]
@@ -81,7 +92,7 @@ function ldiv_Λ!(
     v  = reshaped(u, size(Λ))
     # length of imaginary-time axis
     Lτ = size(Λ, 1)
-    # iterate of orbitals
+    # iterate over orbitals
     @inbounds for n in axes(Λ,2)
         # record the v[Lτ,n] vector element
         v_Lτ_n = v[Lτ,n]
@@ -109,7 +120,7 @@ function mul_Λᵀ!(
     v  = reshaped(u, size(Λ))
     # length of imaginary-time axis
     Lτ = size(Λ, 1)
-    # iterate of orbitals
+    # iterate over orbitals
     @inbounds for n in axes(Λ,2)
         # record the v[Lτ,n] vector element
         v_Lτ_n = v[Lτ,n]
@@ -136,16 +147,16 @@ function ldiv_Λᵀ!(
     v  = reshaped(u, size(Λ))
     # length of imaginary-time axis
     Lτ = size(Λ, 1)
-    # iterate of orbitals
+    # iterate over orbitals
     @inbounds for n in axes(Λ,2)
-        # record the v[Lτ,n] vector element
+        # record the v[1,n] vector element
         v_1_n = v[1,n]
         # iterate over imaginary time-slices
         @simd for l in 1:Lτ-1
             # update vector element
             v′[l,n] = v[l+1,n] / Λ[l+1,n]
         end
-        # update vector element for l=1
+        # update vector element for l = Lτ
         v′[Lτ,n] = v_1_n / Λ[1,n]
     end
 
@@ -184,7 +195,7 @@ function mul_νRe∂Λ∂x!(
         Nunitcells = Nholstein ÷ nholstein
         # iterate over types of holstein coupling
         @inbounds for nhol in 1:nholstein
-            # if holstein coupling is shiffted
+            # if the holstein coupling uses the particle-hole symmetric form
             if ph_sym_form[nhol]
                 # iterate over unit cells
                 for uc in 1:Nunitcells
@@ -198,8 +209,8 @@ function mul_νRe∂Λ∂x!(
                     # get the site
                     site = coupling_to_site[coupling]
                     # iterate over imaginary time slices
-                    @simd for l in axes(Λ, 1)                    
-                        # calculate c⋅Re[⟨v′|∂Λ/∂x|v⟩]
+                    @simd for l in axes(Λ, 1)
+                        # calculate ν⋅Re[⟨v′|∂Λ/∂x|v⟩]
                         Δτ∂Λ∂x = Δτ * (αc + 3*α3c * x[phonon,l]^2)/2 * Λ[l,site]
                         νRe∂Λ∂x[phonon,l] += ν * real( conj(v′[mod1(l-1,Lτ),site]) * Δτ∂Λ∂x * v[l,site] )
                     end
