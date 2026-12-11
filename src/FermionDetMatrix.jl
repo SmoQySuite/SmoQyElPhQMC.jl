@@ -130,7 +130,7 @@ where
 ```math
 B_l = e^{-\Delta\tau V_l} e^{-\Delta\tau K_l}
 ```
-are Hermitian (symmetric if real) propagator matrices for imaginary-time slice ``\tau = \Delta\tau \cdot l`` given
+are non-Hermitian propagator matrices for imaginary-time slice ``\tau = \Delta\tau \cdot l`` given
 an inverse temperature ``\beta = \Delta\tau \cdot L_\tau``. A Fermion determinant matrix ``M``
 will be ``N L_\tau \times N L_\tau``, where each propagator matrix ``B_l`` is ``N \times N``,
 where ``N`` is the number of orbitals in the lattice. Note that ``e^{-\Delta\tau K_l}`` is

@@ -1,10 +1,32 @@
 @doc raw"""
     PFFCalculator{T<:AbstractFloat}
 
-The `PFFCalculator` type, short for pseudo-fermion field calculator, is for facilitating the
-sampling the pseudo-fermion fields ``\Phi``, evaluate the fermionic
-action ``S_f`` and calculating it's partial derivatives ``\partial S_f/\partial x_{\tau,i}`` with
-respect to each phonon field ``x_{\tau,i}.``
+The `PFFCalculator` type, short for pseudo-fermion field calculator, is used to sample the
+pseudo-fermion fields ``\Phi``, evaluate the fermionic action ``S_f``, and calculate its partial
+derivatives ``\partial S_f/\partial x_{\tau,i}`` with respect to each phonon field ``x_{\tau,i}``.
+
+The fermion determinants of both spin species are represented using a single complex pseudo-fermion field,
+```math
+\det\left( A^\dagger A \right) \propto \int d\Phi^\dagger d\Phi \, e^{-S_f},
+\qquad S_f = \Phi^\dagger \left[ A^\dagger A \right]^{-1} \Phi,
+```
+where ``A = M \Lambda``, ``M`` is the fermion determinant matrix, and ``\Lambda`` is the Holstein shift matrix
+arising from particle-hole symmetric Holstein couplings. The pseudo-fermion fields are sampled as
+``\Phi = A^\dagger R``, where ``R`` is a vector of complex Gaussian random numbers, so that ``S_f = R^\dagger R``.
+
+Both spin species are assumed to have the same electron-phonon couplings, and
+``\det\left( A^\dagger A \right) = |\det A|^2`` takes the place of ``\det A_\uparrow \det A_\downarrow``.
+These are equal for real hoppings. For complex hoppings they are equal only if the spin-down hoppings are the
+complex conjugates of the spin-up hoppings, as for twisted boundary conditions with opposite twists for the
+two spin species.
+
+# Fields
+
+- `Φ::Matrix{Complex{T}}`: Pseudo-fermion fields ``\Phi``, stored as an ``L_\tau \times N`` array, where ``N`` is the number of orbitals.
+- `Λ::Matrix{T}`: Diagonal elements of the Holstein shift matrix ``\Lambda``.
+- `u::Matrix{Complex{T}}`: Holds ``\Psi = \left[ A^\dagger A \right]^{-1} \Phi`` after the fermionic action is evaluated.
+- `u′::Matrix{Complex{T}}`: Temporary storage.
+- `u″::Matrix{Complex{T}}`: Temporary storage.
 """
 struct PFFCalculator{T<:AbstractFloat}
 
@@ -17,15 +39,13 @@ end
 
 @doc raw"""
     PFFCalculator(
-        # Arguments
-        electron_phonon_parameters::ElectronPhononParameters{T},
-        fermion_det_matrix::FermionDetMatrix{T};
+        electron_phonon_parameters::ElectronPhononParameters{T,E},
+        fermion_det_matrix::FermionDetMatrix{T,E}
     ) where {T<:Number, E<:AbstractFloat}
 
-Initialize an instance of the [`PFFCalculator`](@ref) type used for calculating the
-pseudo-fermion fields ``\Phi``. The `tol` and `maxiter` keywords specify the tolerance and maximum
-number of iterations used when performing conjugate gradient solves to evaluate the
-fermionic action given the current fields ``\Phi``.
+Initialize and return an instance of the [`PFFCalculator`](@ref) type.
+An `ArgumentError` is thrown if the spin-up and spin-down Holstein or SSH couplings differ. This includes
+disordered couplings, as SmoQyDQMC draws disordered coupling constants independently for each spin species.
 """
 function PFFCalculator(
     electron_phonon_parameters::ElectronPhononParameters{T, E},
@@ -49,7 +69,7 @@ function PFFCalculator(
     u′ = zeros(Complex{E}, Lτ, Norbitals)
     u″ = zeros(Complex{E}, Lτ, Norbitals)
 
-    # allocate PFF calculate
+    # allocate PFF calculator
     pff_calculator = PFFCalculator{E}(Φ, Λ, u, u′, u″)
 
     return pff_calculator
@@ -74,7 +94,7 @@ function check_spin_symmetric_couplings(electron_phonon_parameters::ElectronPhon
     return nothing
 end
 
-# sample Φ = Λᵀ⋅Mᵀ⋅R
+# sample Φ = A†⋅R = Λ†⋅M†⋅R, where R is complex Gaussian, returning the fermionic action Sf = |R|²
 function sample_pseudofermion_fields!(
     pff_calculator::PFFCalculator{E},
     electron_phonon_parameters::ElectronPhononParameters{T,E},
@@ -89,15 +109,15 @@ function sample_pseudofermion_fields!(
     randn!(rng, Φ)
     # Sf = |R|²
     Sf = real(dot(Φ,Φ))
-    # Mᵀ⋅R
+    # M†⋅R
     lmul_Mt!(fermion_det_matrix, Φ)
-    # Φ = Λᵀ⋅Mᵀ⋅R
-    mul_Λᵀ!(Φ, Λ, Φ)          
+    # Φ = Λ†⋅M†⋅R, where Λ† = Λᵀ as Λ is real
+    mul_Λᵀ!(Φ, Λ, Φ)
     
     return Sf
 end
 
-# calculate fermionic action Sf = Φᵀ⋅Ψ = Φᵀ⋅[Aᵀ⋅A]⁻¹⋅Φ = Φᵀ⋅Λ⁻¹⋅[Mᵀ⋅M]⁻¹⋅Λ⁻ᵀ⋅Φ
+# calculate the fermionic action Sf = Φ†⋅Ψ, where Ψ = [A†⋅A]⁻¹⋅Φ = Λ⁻¹⋅[M†⋅M]⁻¹⋅Λ⁻†⋅Φ is left in pff_calculator.u
 function calculate_fermionic_action!(
     pff_calculator::PFFCalculator{E},
     electron_phonon_parameters::ElectronPhononParameters{T,E},
@@ -110,24 +130,23 @@ function calculate_fermionic_action!(
 
     (; Φ, Λ, u) = pff_calculator
     Ψ = u
-    MᵀM = fermion_det_matrix
 
     # update Λ
     update_Λ!(Λ, electron_phonon_parameters)
-    # Ψ = Λ⁻ᵀ⋅Φ
+    # Ψ = Λ⁻†⋅Φ
     ldiv_Λᵀ!(Ψ, Λ, Φ)
-    # Ψ = [Mᵀ⋅M]⁻¹⋅Λ⁻ᵀ⋅Φ
+    # Ψ = [M†⋅M]⁻¹⋅Λ⁻†⋅Φ
     # EXPENSIVE PART, AS REQUIRES CONJUGATE GRADIENT SOLVE!!!
     iters, ϵ = ldiv!(
-        Ψ, MᵀM, Ψ,
+        Ψ, fermion_det_matrix, Ψ,
         preconditioner = preconditioner,
         rng = rng,
         maxiter = maxiter,
         tol = tol
     )
-    # Ψ = Λ⁻¹⋅[Mᵀ⋅M]⁻¹⋅Λ⁻ᵀ⋅Φ = [Aᵀ⋅A]⁻¹⋅Φ
+    # Ψ = Λ⁻¹⋅[M†⋅M]⁻¹⋅Λ⁻†⋅Φ = [A†⋅A]⁻¹⋅Φ
     ldiv_Λ!(Ψ, Λ, Ψ)
-    # Sf = Φᵀ⋅Ψ = Φᵀ⋅[Aᵀ⋅A]⁻¹⋅Φ
+    # Sf = Φ†⋅Ψ = Φ†⋅[A†⋅A]⁻¹⋅Φ, which is real up to the conjugate gradient error
     Sf = dot(Φ,Ψ)
     if sqrt(tol) < abs(imag(Sf)/real(Sf))
         @warn "Complex Fermionic Action Encountered." Sf tol sqrt(tol) abs(imag(Sf)/real(Sf))
@@ -137,7 +156,8 @@ function calculate_fermionic_action!(
     return Sf, iters, ϵ
 end
 
-# calculate the derivative of the fermionic action for a single spin species
+# calculate the derivative of the fermionic action, ∂Sf/∂x = -2⋅Re([A⋅Ψ]†⋅[∂A/∂x]⋅Ψ), and add it to ∂Sf∂x,
+# also returning the fermionic action Sf. As the pseudo-fermion fields represent both spin species, so does Sf.
 function calculate_derivative_fermionic_action!(
     ∂Sf∂x::AbstractMatrix{E},
     pff_calculator::PFFCalculator{E},
@@ -151,11 +171,11 @@ function calculate_derivative_fermionic_action!(
 
     (; Λ, u, u′, u″) = pff_calculator
 
-    # Note: A = M⋅Λ <==> Aᵀ = Λᵀ⋅Mᵀ
-    # Rename vectors for convenience
-    Ψ, ΛΨ, AΨ, MᵀAΨ = u, u′, u″, u′
+    # Note: A = M⋅Λ, so ∂A/∂x = [∂M/∂x]⋅Λ + M⋅[∂Λ/∂x]
+    # Rename vectors for convenience, with M†⋅A⋅Ψ overwriting Λ⋅Ψ once it is no longer needed
+    Ψ, ΛΨ, AΨ, MadjAΨ = u, u′, u″, u′
 
-    # Calculate Ψ = Λ⁻¹⋅[Mᵀ⋅M]⁻¹⋅Λ⁻ᵀ⋅Φ = [Aᵀ⋅A]⁻¹⋅Φ
+    # Calculate Ψ = Λ⁻¹⋅[M†⋅M]⁻¹⋅Λ⁻†⋅Φ = [A†⋅A]⁻¹⋅Φ
     Sf, iters, ϵ = calculate_fermionic_action!(
         pff_calculator,
         electron_phonon_parameters,
@@ -168,13 +188,14 @@ function calculate_derivative_fermionic_action!(
     mul_Λ!(ΛΨ, Λ, Ψ)
     # Calculate A⋅Ψ = M⋅Λ⋅Ψ
     mul_M!(AΨ, fermion_det_matrix, ΛΨ)
-    # Calculate ∂Sf/∂x = -2⋅Re([A⋅Ψ]ᵀ⋅[∂M/∂x]⋅[Λ⋅Ψ])
+    # Add -2⋅Re([A⋅Ψ]†⋅[∂M/∂x]⋅[Λ⋅Ψ]) to ∂Sf/∂x
     mul_νRe∂M∂x!(∂Sf∂x, E(-2), AΨ, ΛΨ, fermion_det_matrix, electron_phonon_parameters)
-    
-    # Calculate Mᵀ⋅A⋅Ψ = Mᵀ⋅M⋅Λ⋅Ψ
-    mul_Mt!(MᵀAΨ, fermion_det_matrix, AΨ)
-    # Calculate ∂Sf/∂x = -2⋅Re([A⋅Ψ]ᵀ⋅[∂M/∂x]⋅[Λ⋅Ψ]) - 2⋅Re([Mᵀ⋅A⋅Ψ]ᵀ⋅[∂Λ/∂x]⋅[Ψ]) = -2⋅Re([A⋅Ψ]ᵀ⋅[∂A/∂x]⋅[Ψ])
-    mul_νRe∂Λ∂x!(∂Sf∂x, E(-2), MᵀAΨ, Ψ, Λ, electron_phonon_parameters)
+
+    # Calculate M†⋅A⋅Ψ = M†⋅M⋅Λ⋅Ψ
+    mul_Mt!(MadjAΨ, fermion_det_matrix, AΨ)
+    # Add -2⋅Re([M†⋅A⋅Ψ]†⋅[∂Λ/∂x]⋅Ψ) to ∂Sf/∂x, giving in total
+    # -2⋅Re([A⋅Ψ]†⋅[∂M/∂x]⋅[Λ⋅Ψ]) - 2⋅Re([A⋅Ψ]†⋅M⋅[∂Λ/∂x]⋅Ψ) = -2⋅Re([A⋅Ψ]†⋅[∂A/∂x]⋅Ψ)
+    mul_νRe∂Λ∂x!(∂Sf∂x, E(-2), MadjAΨ, Ψ, Λ, electron_phonon_parameters)
 
     return Sf, iters, ϵ
 end
