@@ -80,3 +80,60 @@
     )
     initialize!(fermion_path_integral, electron_phonon_parameters)
 end
+
+# Dense reference matrices for a fermion determinant matrix, built from its stored
+# checkerboard factors and exp(-Δτ⋅V) arrays. On time slice l, with the checkerboard
+# matrix Γ_l = B_{h₂} ⋯ B_{h₁} (see checkerboard_matrix_multiply.jl), the propagators are
+#   B_l = Γ_l⋅exp(-Δτ⋅V_l)⋅Γ_l†  for a SymFermionDetMatrix,
+#   B_l = exp(-Δτ⋅V_l)⋅Γ_l       for an AsymFermionDetMatrix,
+# and M has the identity on its diagonal, -B_l below it, and +B_1 in its top-right corner.
+# Vectors are indexed with imaginary time running fastest, matching an Lτ×N array.
+@testsnippet DenseFermionDetMatrix begin
+
+    using SmoQyElPhQMC
+    using LinearAlgebra
+
+    # dense checkerboard matrix Γ_l for time slice l
+    function dense_checkerboard(fermion_det_matrix, l)
+        (; checkerboard_neighbor_table, coshΔτt, sinhΔτt, expnΔτV) = fermion_det_matrix
+        N = size(expnΔτV, 2)
+        Γ = Matrix{ComplexF64}(I, N, N)
+        for h in axes(checkerboard_neighbor_table, 2)
+            i, j = checkerboard_neighbor_table[1, h], checkerboard_neighbor_table[2, h]
+            B = Matrix{ComplexF64}(I, N, N)
+            B[i, i] = coshΔτt[l, h]
+            B[j, j] = coshΔτt[l, h]
+            B[i, j] = sinhΔτt[l, h]
+            B[j, i] = conj(sinhΔτt[l, h])
+            Γ = B * Γ
+        end
+        return Γ
+    end
+
+    # dense propagator B_l for time slice l
+    function dense_propagator(fermion_det_matrix, l)
+        Γ = dense_checkerboard(fermion_det_matrix, l)
+        expnΔτV = Diagonal(fermion_det_matrix.expnΔτV[l, :])
+        if fermion_det_matrix isa SymFermionDetMatrix
+            return Γ * expnΔτV * Γ'
+        else
+            return expnΔτV * Γ
+        end
+    end
+
+    # dense fermion determinant matrix M
+    function dense_fermion_det_matrix(fermion_det_matrix)
+        Lτ, N = size(fermion_det_matrix.expnΔτV)
+        M = zeros(ComplexF64, N * Lτ, N * Lτ)
+        slice(l) = l:Lτ:N*Lτ
+        for l in 1:Lτ
+            M[slice(l), slice(l)] += I(N)
+            if l == 1
+                M[slice(1), slice(Lτ)] += dense_propagator(fermion_det_matrix, 1)
+            else
+                M[slice(l), slice(l-1)] -= dense_propagator(fermion_det_matrix, l)
+            end
+        end
+        return M
+    end
+end

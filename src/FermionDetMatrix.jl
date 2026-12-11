@@ -56,18 +56,18 @@ end
 
 @doc raw"""
     SymFermionDetMatrix(
-        fermion_path_integral::FermionPathIntegral{T, E};
+        fermion_path_integral::FermionPathIntegral{H, T, U, E};
         maxiter::Int = (fermion_path_integral.N * fermion_path_integral.Lτ),
-        tol::E = 1e-6
-    ) where {T<:Number, E<:AbstractFloat}
+        tol::Real = 1e-6
+    ) where {H<:Number, T<:Number, U<:Real, E<:AbstractFloat}
 
 Initialize an instance of the [`SymFermionDetMatrix`](@ref) type.
 """
 function SymFermionDetMatrix(
-    fermion_path_integral::FermionPathIntegral{T, E};
+    fermion_path_integral::FermionPathIntegral{H, T, U, E};
     maxiter::Int = (fermion_path_integral.N * fermion_path_integral.Lτ),
-    tol::E = 1e-6
-) where {T<:Number, E<:AbstractFloat}
+    tol::Real = 1e-6
+) where {H<:Number, T<:Number, U<:Real, E<:AbstractFloat}
 
     (; neighbor_table, t, V, N, β, Δτ, Lτ) = fermion_path_integral
 
@@ -75,16 +75,16 @@ function SymFermionDetMatrix(
     Nh = size(t, 1)
 
     # allocate arrays
-    expnΔτV = zeros(real(T), Lτ, N)
+    expnΔτV = zeros(E, Lτ, N)
     coshΔτt = zeros(E, Lτ, Nh)
     sinhΔτt = zeros(T, Lτ, Nh)
 
     # allocate temorary storage vector
-    tmp1 = zeros(Complex{real(T)}, Lτ, N)
-    tmp2 = zeros(Complex{real(T)}, Lτ, N)
+    tmp1 = zeros(Complex{E}, Lτ, N)
+    tmp2 = zeros(Complex{E}, Lτ, N)
 
     # initialize conjugate gradient solver
-    cgs = ConjugateGradientSolver(tmp1, maxiter = maxiter, tol = tol)
+    cgs = ConjugateGradientSolver(tmp1, maxiter = maxiter, tol = E(tol))
 
     # construct checkerboard decomposition
     if iszero(Nh)
@@ -98,7 +98,7 @@ function SymFermionDetMatrix(
     end
 
     # allocate FermionDetMatrixMultiplier
-    sym_fdm = SymFermionDetMatrix{T,real(T)}(
+    sym_fdm = SymFermionDetMatrix{T,E}(
         expnΔτV, coshΔτt, sinhΔτt,
         checkerboard_neighbor_table, checkerboard_perm, checkerboard_color_intervals,
         cgs, tmp1, tmp2
@@ -149,18 +149,18 @@ end
 
 @doc raw"""
     AsymFermionDetMatrix(
-        fermion_path_integral::FermionPathIntegral{T, E};
+        fermion_path_integral::FermionPathIntegral{H, T, U, E};
         maxiter::Int = (fermion_path_integral.N * fermion_path_integral.Lτ),
-        tol::E = 1e-6
-    ) where {T<:Number, E<:AbstractFloat}
+        tol::Real = 1e-6
+    ) where {H<:Number, T<:Number, U<:Real, E<:AbstractFloat}
 
 Initialize an instance of the [`AsymFermionDetMatrix`](@ref) type.
 """
 function AsymFermionDetMatrix(
-    fermion_path_integral::FermionPathIntegral{T, E};
+    fermion_path_integral::FermionPathIntegral{H, T, U, E};
     maxiter::Int = (fermion_path_integral.N * fermion_path_integral.Lτ),
-    tol::E = 1e-6
-) where {T<:Number, E<:AbstractFloat}
+    tol::Real = 1e-6
+) where {H<:Number, T<:Number, U<:Real, E<:AbstractFloat}
 
     (; neighbor_table, t, N, Lτ) = fermion_path_integral
 
@@ -168,16 +168,16 @@ function AsymFermionDetMatrix(
     Nh = size(t, 1)
 
     # allocate arrays
-    expnΔτV = zeros(real(T), Lτ, N)
+    expnΔτV = zeros(E, Lτ, N)
     coshΔτt = zeros(E, Lτ, Nh)
     sinhΔτt = zeros(T, Lτ, Nh)
 
     # allocate temorary storage vector
-    tmp1 = zeros(Complex{real(T)}, Lτ, N)
-    tmp2 = zeros(Complex{real(T)}, Lτ, N)
+    tmp1 = zeros(Complex{E}, Lτ, N)
+    tmp2 = zeros(Complex{E}, Lτ, N)
 
     # initialize conjugate gradient solver
-    cgs = ConjugateGradientSolver(tmp1, maxiter = maxiter, tol = tol)
+    cgs = ConjugateGradientSolver(tmp1, maxiter = maxiter, tol = E(tol))
 
     # construct checkerboard decomposition
     if iszero(Nh)
@@ -191,7 +191,7 @@ function AsymFermionDetMatrix(
     end
 
     # allocate FermionDetMatrixMultiplier
-    asym_fdm = AsymFermionDetMatrix{T,real(T)}(
+    asym_fdm = AsymFermionDetMatrix{T,E}(
         expnΔτV, coshΔτt, sinhΔτt,
         checkerboard_neighbor_table, checkerboard_perm, checkerboard_color_intervals,
         cgs, tmp1, tmp2
@@ -207,8 +207,8 @@ end
 # update fermion determinant matrix to reflect fermion path integral
 function update!(
     fermion_det_matrix::FermionDetMatrix{T, E},
-    fermion_path_integral::FermionPathIntegral{T, E}
-) where {T<:Number, E<:AbstractFloat}
+    fermion_path_integral::FermionPathIntegral{H, T, U, E}
+) where {H<:Number, T<:Number, U<:Real, E<:AbstractFloat}
 
     (; expnΔτV, coshΔτt, sinhΔτt, checkerboard_perm) = fermion_det_matrix
     (; t, V, Δτ) = fermion_path_integral
@@ -241,7 +241,10 @@ eltype(fermion_det_matrix::FermionDetMatrix{T}) where {T} = T
 
 # return size of fermion determinant matrix
 size(fermion_det_matrix::FermionDetMatrix) = (length(fermion_det_matrix.expnΔτV), length(fermion_det_matrix.expnΔτV))
-size(fermion_det_matrix::FermionDetMatrix, dim::Int) = length(fermion_det_matrix.expnΔτV)
+function size(fermion_det_matrix::FermionDetMatrix, dim::Integer)
+    dim < 1 && throw(ArgumentError("dimension must be ≥ 1, got $(dim)"))
+    return dim ≤ 2 ? length(fermion_det_matrix.expnΔτV) : 1
+end
 
 
 # evaluate v′ = [Mᵀ⋅M]⁻¹⋅v
@@ -252,7 +255,7 @@ function ldiv!(
     preconditioner = I,
     rng::AbstractRNG = Random.default_rng(),
     maxiter::Int = fermion_det_matrix.cgs.maxiter,
-    tol::E = fermion_det_matrix.cgs.tol
+    tol::Real = fermion_det_matrix.cgs.tol
 ) where {T<:Number, E<:AbstractFloat}
 
     (; cgs) = fermion_det_matrix
@@ -272,7 +275,7 @@ function ldiv!(
     v::AbstractVecOrMat{Complex{E}};
     preconditioner = I,
     maxiter::Int = fermion_det_matrix.cgs.maxiter,
-    tol::E = fermion_det_matrix.cgs.tol,
+    tol::Real = fermion_det_matrix.cgs.tol,
     rng::AbstractRNG = Random.default_rng()
 ) where {T<:Number, E<:AbstractFloat}
 
