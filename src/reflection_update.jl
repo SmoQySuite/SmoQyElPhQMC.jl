@@ -25,14 +25,14 @@ function reflection_update!(
     electron_phonon_parameters::ElectronPhononParameters{T,E},
     pff_calculator::PFFCalculator{E};
     # KEYWORD ARGUMENTS
-    fermion_path_integral::FermionPathIntegral{T,E},
+    fermion_path_integral::FermionPathIntegral{Th,T},
     fermion_det_matrix::FermionDetMatrix{T,E},
     rng::AbstractRNG,
     preconditioner = I,
     tol::E = fermion_det_matrix.cgs.tol,
     maxiter::Int = fermion_det_matrix.cgs.maxiter,
     phonon_types = nothing
-) where {T<:Number, E<:AbstractFloat}
+) where {Th<:Number, T<:Number, E<:AbstractFloat}
 
     phonon_parameters = electron_phonon_parameters.phonon_parameters
     holstein_parameters = electron_phonon_parameters.holstein_parameters_up
@@ -102,7 +102,7 @@ function reflection_update!(
     numerically_stable = true
 
     # initialize final fermionic action to zero.
-    Sf′ = 0.0
+    Sf′ = zero(E)
 
     # initializer iters to zero
     iters = 0
@@ -139,13 +139,13 @@ function reflection_update!(
         ΔS = S′ - S
 
         # calculate acceptance probability
-        P = min(1.0, exp(-ΔS))
+        P = min(one(E), exp(-ΔS))
 
     # if numerically unstable
     else
 
         # set acceptance probability to zero
-        P = 0.0
+        P = zero(E)
     end
 
     # if update is accepted

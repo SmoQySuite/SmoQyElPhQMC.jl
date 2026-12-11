@@ -25,15 +25,18 @@ function radial_update!(
     electron_phonon_parameters::ElectronPhononParameters{T,E},
     pff_calculator::PFFCalculator{E};
     # KEYWORD ARGUMENTS
-    fermion_path_integral::FermionPathIntegral{T,E},
+    fermion_path_integral::FermionPathIntegral{Th,T},
     fermion_det_matrix::FermionDetMatrix{T,E},
     rng::AbstractRNG,
     preconditioner = I,
     tol::E = fermion_det_matrix.cgs.tol,
     maxiter::Int = fermion_det_matrix.cgs.maxiter,
     phonon_id::Union{Nothing,Int} = nothing,
-    σ::E = 1.0
-) where {T<:Number, E<:AbstractFloat}
+    σ::Real = 1.0
+) where {Th<:Number, T<:Number, E<:AbstractFloat}
+
+    # convert to the floating point type of the phonon fields
+    σ = E(σ)
 
     phonon_parameters = electron_phonon_parameters.phonon_parameters
     holstein_parameters = electron_phonon_parameters.holstein_parameters_up
@@ -79,7 +82,7 @@ function radial_update!(
     σR = σ / sqrt(d)
 
     # randomly sample expansion/contraction coefficient
-    γ = randn(rng) * σR
+    γ = randn(rng, E) * σR
     expγ = exp(γ)
 
     # sample pseudofermion fields and calculate initial fermionic action
@@ -119,7 +122,7 @@ function radial_update!(
     numerically_stable = true
 
     # initialize final fermionic action to zero.
-    Sf′ = 0.0
+    Sf′ = zero(E)
 
     # initializer iters to zero
     iters = 0
@@ -156,13 +159,13 @@ function radial_update!(
         ΔS = S′ - S
 
         # calculate acceptance probability
-        P = min(1.0, exp(-ΔS + d*γ))
+        P = min(one(E), exp(-ΔS + d*γ))
 
     # if numerically unstable
     else
 
         # set acceptance probability to zero
-        P = 0.0
+        P = zero(E)
     end
 
     # if update is accepted
