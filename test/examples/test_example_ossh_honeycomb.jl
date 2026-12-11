@@ -1,15 +1,15 @@
-@testitem "Bond SSH Chain Example" begin
+@testitem "Optical SSH Honeycomb Example" tags=[:examples] begin
 
-    include("../examples/bssh_chain.jl")
+    include("../../examples/ossh_honeycomb.jl")
     MPI.Init()
     @test isnothing(
         run_simulation(
             MPI.COMM_WORLD,
             sID = abs(rand(Int)),
             Ω = 1.0,
-            α = 1.0,
+            λ = 0.2,
             μ = 0.0,
-            L = 4,
+            L = 6,
             β = 1.0,
             N_therm = 1,
             N_measurements = 2,

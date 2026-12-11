@@ -1,11 +1,10 @@
-@testitem "Honeycomb Holstein with MPI Tutorial" begin
+@testitem "Honeycomb Holstein Tutorial" tags=[:tutorials] begin
 
-    include("../tutorials/holstein_honeycomb_mpi.jl")
-    MPI.Init()
+    include("../../tutorials/holstein_honeycomb.jl")
+    
     @test isnothing(
         run_simulation(
-            MPI.COMM_WORLD,
-            sID = abs(rand(Int)),
+            sID = rand(Int),
             Ω = 1.0,
             α = 1.0,
             μ = 0.0,

@@ -1,6 +1,6 @@
-@testitem "Honeycomb Holstein with Checkpoints Tutorial" begin
+@testitem "Honeycomb Holstein with MPI Tutorial" tags=[:tutorials] begin
 
-    include("../tutorials/holstein_honeycomb_checkpoint.jl")
+    include("../../tutorials/holstein_honeycomb_mpi.jl")
     MPI.Init()
     @test isnothing(
         run_simulation(
@@ -14,7 +14,6 @@
             N_therm = 1,
             N_measurements = 2,
             N_bins = 2,
-            checkpoint_freq = 1.0,
             filepath = tempdir()
         )
     )
