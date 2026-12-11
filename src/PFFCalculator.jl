@@ -32,6 +32,9 @@ function PFFCalculator(
     fermion_det_matrix::FermionDetMatrix{T, E}
 ) where {T<:Number, E<:AbstractFloat}
 
+    # the method only supports spin-symmetric electron-phonon couplings
+    check_spin_symmetric_couplings(electron_phonon_parameters)
+
     # length of imaginary-time axis
     Lτ = electron_phonon_parameters.Lτ
 
@@ -50,6 +53,25 @@ function PFFCalculator(
     pff_calculator = PFFCalculator{E}(Φ, Λ, u, u′, u″)
 
     return pff_calculator
+end
+
+# Throw an ArgumentError if the spin-up and spin-down Holstein or SSH couplings differ, as the spin-down
+# electrons are assumed to have the same couplings as the spin-up electrons, whose parameters are used throughout.
+function check_spin_symmetric_couplings(electron_phonon_parameters::ElectronPhononParameters)
+
+    (; holstein_parameters_up, holstein_parameters_dn, ssh_parameters_up, ssh_parameters_dn) = electron_phonon_parameters
+    same_couplings(up, dn) = (up.α == dn.α) && (up.α2 == dn.α2) && (up.α3 == dn.α3) && (up.α4 == dn.α4)
+    note = "Note that SmoQyDQMC draws disordered coupling constants (nonzero α_std) independently for each spin species."
+
+    if !same_couplings(holstein_parameters_up, holstein_parameters_dn) ||
+       (holstein_parameters_up.ph_sym_form != holstein_parameters_dn.ph_sym_form)
+        throw(ArgumentError("SmoQyElPhQMC requires spin-symmetric Holstein couplings, but the spin-up and spin-down couplings differ. " * note))
+    end
+    if !same_couplings(ssh_parameters_up, ssh_parameters_dn)
+        throw(ArgumentError("SmoQyElPhQMC requires spin-symmetric SSH couplings, but the spin-up and spin-down couplings differ. " * note))
+    end
+
+    return nothing
 end
 
 # sample Φ = Λᵀ⋅Mᵀ⋅R
@@ -147,12 +169,12 @@ function calculate_derivative_fermionic_action!(
     # Calculate A⋅Ψ = M⋅Λ⋅Ψ
     mul_M!(AΨ, fermion_det_matrix, ΛΨ)
     # Calculate ∂Sf/∂x = -2⋅Re([A⋅Ψ]ᵀ⋅[∂M/∂x]⋅[Λ⋅Ψ])
-    mul_νRe∂M∂x!(∂Sf∂x, -2.0, AΨ, ΛΨ, fermion_det_matrix, electron_phonon_parameters)
+    mul_νRe∂M∂x!(∂Sf∂x, E(-2), AΨ, ΛΨ, fermion_det_matrix, electron_phonon_parameters)
     
     # Calculate Mᵀ⋅A⋅Ψ = Mᵀ⋅M⋅Λ⋅Ψ
     mul_Mt!(MᵀAΨ, fermion_det_matrix, AΨ)
     # Calculate ∂Sf/∂x = -2⋅Re([A⋅Ψ]ᵀ⋅[∂M/∂x]⋅[Λ⋅Ψ]) - 2⋅Re([Mᵀ⋅A⋅Ψ]ᵀ⋅[∂Λ/∂x]⋅[Ψ]) = -2⋅Re([A⋅Ψ]ᵀ⋅[∂A/∂x]⋅[Ψ])
-    mul_νRe∂Λ∂x!(∂Sf∂x, -2.0, MᵀAΨ, Ψ, Λ, electron_phonon_parameters)
+    mul_νRe∂Λ∂x!(∂Sf∂x, E(-2), MᵀAΨ, Ψ, Λ, electron_phonon_parameters)
 
     return Sf, iters, ϵ
 end
