@@ -307,58 +307,57 @@ function measure_GΔ0_GΔ0!(
 
     # Account For Boundary Terms At τ = β
 
-    # G(Δ,0)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r2-r1)⋅G(i-r1+r2+r3-r4,c|i,d)
-    #               += -δ(a,b)⋅δ(r,r2-r1)⋅GR(i-r1+r2+r3-r4,c)⋅R(i,d)
+    # The sums below run over the unit cells i of the translation average, the
+    # same index as the bulk term above, so that the weights are tΔ[i+r] and t0[i].
+
+    # G(Δ,0)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r2-r1)⋅G(c,i+r+r3|d,i+r4)
+    #               += -δ(a,b)⋅δ(r,r2-r1)⋅GR(c,i+r+r3)⋅R(d,i+r4)
     if a == b
         # iterate over all random vectors
         for nrv in 1:Nrv
-            # get views based on random vector
-            GR_c_nrv = selectdim(GR_c, ndims(GR_c), nrv)
-            Rt_d_nrv = selectdim(Rt_d, ndims(Rt_d), nrv)
-            # construct GR(i-r1+r2+r3-r4,c)
-            GR_c_nrv_shifted = ShiftedArrays.circshift(
-                GR_c_nrv,
-                (0, (r1[n]-r2[n]-r3[n]+r4[n] for n in 1:D)...)
-            )
+            # get views based on random vector, GR(c,i+r3) and R(d,i+r4)
+            GR_c_r3_nrv = selectdim(GR_c_r3, ndims(GR_c_r3), nrv)
+            Rt_d_r4_nrv = selectdim(Rt_d_r4, ndims(Rt_d_r4), nrv)
+            # construct GR(c,i+r+r3), with r = r2-r1
+            GR_c_r3_nrv_r = ShiftedArrays.circshift(GR_c_r3_nrv, (0, (r1[n]-r2[n] for n in 1:D)...))
             if isnothing(tΔ) && isnothing(t0)
-                # evaluate G(Δ,0)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r2-r1)⋅GR(i-r1+r2+r3-r4,c)⋅R(i,d)
+                # evaluate G(Δ,0)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r2-r1)⋅GR(c,i+r+r3)⋅R(d,i+r4)
                 GΔ0_GΔ0[end, (mod1(1-r1[n]+r2[n], L[n]) for n in 1:D)...] -= sum(
-                    GR_c_nrv_shifted[i] * Rt_d_nrv[i] for i in eachindex(GR_c_nrv_shifted)
-                ) / (Nrv * length(GR_c_nrv_shifted))
+                    GR_c_r3_nrv_r[i] * Rt_d_r4_nrv[i] for i in eachindex(GR_c_r3_nrv_r)
+                ) / (Nrv * length(GR_c_r3_nrv_r))
             else
-                tβ_shift = ShiftedArrays.circshift(tΔ, (0, (r1[n]-r2[n] for n in 1:D)...))
-                # evaluate G(Δ,0)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r2-r1)⋅conj(t[i+r])⋅t[i]⋅GR(i-r1+r2+r3-r4,c)⋅R(i,d)
+                # construct tΔ[i+r]
+                tΔ_r = ShiftedArrays.circshift(tΔ, (0, (r1[n]-r2[n] for n in 1:D)...))
+                # evaluate G(Δ,0)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r2-r1)⋅tΔ[i+r]⋅t0[i]⋅GR(c,i+r+r3)⋅R(d,i+r4)
                 GΔ0_GΔ0[end, (mod1(1-r1[n]+r2[n], L[n]) for n in 1:D)...] -= sum(
-                    bconj(tβ_shift[i], conj_tΔ) * bconj(t0[i], conj_t0) * GR_c_nrv_shifted[i] * Rt_d_nrv[i] for i in eachindex(GR_c_nrv_shifted)
-                ) / (Nrv * length(GR_c_nrv_shifted))
+                    bconj(tΔ_r[i], conj_tΔ) * bconj(t0[i], conj_t0) * GR_c_r3_nrv_r[i] * Rt_d_r4_nrv[i] for i in eachindex(GR_c_r3_nrv_r)
+                ) / (Nrv * length(GR_c_r3_nrv_r))
             end
         end
     end
 
-    # G(Δ,0)⋅G(Δ,0) += -δ(c,d)⋅δ(r, r4-r3)⋅G(i+r1-r2-r3+r4,a|i,b)
-    #               += -δ(c,d)⋅δ(r, r4-r3)⋅GR(i+r1-r2-r3+r4,a)⋅R(i,b)
+    # G(Δ,0)⋅G(Δ,0) += -δ(c,d)⋅δ(r,r4-r3)⋅G(a,i+r+r1|b,i+r2)
+    #               += -δ(c,d)⋅δ(r,r4-r3)⋅GR(a,i+r+r1)⋅R(b,i+r2)
     if c == d
         # iterate over all random vectors
         for nrv in 1:Nrv
-            # get views based on random vector
-            GR_a_nrv = selectdim(GR_a, ndims(GR_a), nrv)
-            Rt_b_nrv = selectdim(Rt_b, ndims(Rt_b), nrv)
-            # construct GR(i+r1-r2-r3+r4,a)
-            GR_a_nrv_shifted = ShiftedArrays.circshift(
-                GR_a_nrv,
-                (0, (-r1[n]+r2[n]+r3[n]-r4[n] for n in 1:D)...)
-            )
+            # get views based on random vector, GR(a,i+r1) and R(b,i+r2)
+            GR_a_r1_nrv = selectdim(GR_a_r1, ndims(GR_a_r1), nrv)
+            Rt_b_r2_nrv = selectdim(Rt_b_r2, ndims(Rt_b_r2), nrv)
+            # construct GR(a,i+r+r1), with r = r4-r3
+            GR_a_r1_nrv_r = ShiftedArrays.circshift(GR_a_r1_nrv, (0, (r3[n]-r4[n] for n in 1:D)...))
             if isnothing(tΔ) && isnothing(t0)
-                # evaluate G(Δ,0)⋅G(Δ,0) += -δ(c,d)⋅δ(r,r4-r3)⋅GR(i+r1-r2-r3+r4,a)⋅R(i,b)
+                # evaluate G(Δ,0)⋅G(Δ,0) += -δ(c,d)⋅δ(r,r4-r3)⋅GR(a,i+r+r1)⋅R(b,i+r2)
                 GΔ0_GΔ0[end, (mod1(1-r3[n]+r4[n], L[n]) for n in 1:D)...] -= sum(
-                    GR_a_nrv_shifted[i] * Rt_b_nrv[i] for i in eachindex(GR_a_nrv_shifted)
-                ) / (Nrv * length(GR_a_nrv_shifted))
+                    GR_a_r1_nrv_r[i] * Rt_b_r2_nrv[i] for i in eachindex(GR_a_r1_nrv_r)
+                ) / (Nrv * length(GR_a_r1_nrv_r))
             else
-                tβ_shift = ShiftedArrays.circshift(tΔ, (0, (r3[n]-r4[n] for n in 1:D)...))
-                # evaluate G(Δ,0)⋅G(Δ,0) += -δ(c,d)⋅δ(r,r4-r3)⋅conj(t[i+r])⋅t[i]⋅GR(i+r1-r2-r3+r4,a)⋅R(i,b)
+                # construct tΔ[i+r]
+                tΔ_r = ShiftedArrays.circshift(tΔ, (0, (r3[n]-r4[n] for n in 1:D)...))
+                # evaluate G(Δ,0)⋅G(Δ,0) += -δ(c,d)⋅δ(r,r4-r3)⋅tΔ[i+r]⋅t0[i]⋅GR(a,i+r+r1)⋅R(b,i+r2)
                 GΔ0_GΔ0[end, (mod1(1-r3[n]+r4[n], L[n]) for n in 1:D)...] -= sum(
-                    bconj(tβ_shift[i], conj_tΔ) * bconj(t0[i], conj_t0) * GR_a_nrv_shifted[i] * Rt_b_nrv[i] for i in eachindex(GR_a_nrv_shifted)
-                ) / (Nrv * length(GR_a_nrv_shifted))
+                    bconj(tΔ_r[i], conj_tΔ) * bconj(t0[i], conj_t0) * GR_a_r1_nrv_r[i] * Rt_b_r2_nrv[i] for i in eachindex(GR_a_r1_nrv_r)
+                ) / (Nrv * length(GR_a_r1_nrv_r))
             end
         end
     end
@@ -373,11 +372,12 @@ function measure_GΔ0_GΔ0!(
             # evaluate G(Δ,0)⋅G(Δ,0) += δ(a,b)⋅δ(c,d)⋅δ(r,r2-r1)⋅δ(r,r4-r3)
             GΔ0_GΔ0[end, (mod1(1+r2[n]-r1[n], L[n]) for n in 1:D)...] += 1
         else
-            tβ_shift = ShiftedArrays.circshift(tΔ, (0, (r1[n]-r2[n] for n in 1:D)...))
-            # evaluate G(Δ,0)⋅G(Δ,0) += δ(a,b)⋅δ(c,d)⋅δ(r,r2-r1)⋅δ(r,r4-r3)⋅conj(t[i+r])⋅t[i]
+            # construct tΔ[i+r], with r = r2-r1
+            tΔ_r = ShiftedArrays.circshift(tΔ, (0, (r1[n]-r2[n] for n in 1:D)...))
+            # evaluate G(Δ,0)⋅G(Δ,0) += δ(a,b)⋅δ(c,d)⋅δ(r,r2-r1)⋅δ(r,r4-r3)⋅tΔ[i+r]⋅t0[i]
             GΔ0_GΔ0[end, (mod1(1+r2[n]-r1[n], L[n]) for n in 1:D)...] += sum(
-                bconj(tβ_shift[i], conj_tΔ) * bonj(t0[i], conj_t0) for i in eachindex(tβ_shift)
-            ) / length(tβ_shift)
+                bconj(tΔ_r[i], conj_tΔ) * bconj(t0[i], conj_t0) for i in eachindex(tΔ_r)
+            ) / length(tΔ_r)
         end
     end
 
@@ -539,62 +539,61 @@ function measure_G0Δ_GΔ0!(
     # normalize
     @. G0Δ_GΔ0 /= Npairs
 
+    # The sums below run over the unit cells i of the translation average, the
+    # same index as the bulk term above, so that the weights are tΔ[i+r] and t0[i].
+
     # Account For Boundary Terms at τ = 0
 
-    # G(0,Δ)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r1-r2)⋅G(i+r1-r2+r3-r4,c|i,d)
-    #               += -δ(a,b)⋅δ(r,r1-r2)⋅GR(i+r1-r2+r3-r4,c)⋅R(i,d)
+    # G(0,Δ)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r1-r2)⋅G(c,i+r+r3|d,i+r4)
+    #               += -δ(a,b)⋅δ(r,r1-r2)⋅GR(c,i+r+r3)⋅R(d,i+r4)
     if a == b
-        # iterate over random vectors
+        # iterate over all random vectors
         for nrv in 1:Nrv
-            # get views based on random vector
-            GR_c_nrv = selectdim(GR_c, ndims(GR_c), nrv)
-            Rt_d_nrv = selectdim(Rt_d, ndims(Rt_d), nrv)
-            # construct GR(i+r1-r2+r3-r4,c)
-            GR_nrv_c_shifted = ShiftedArrays.circshift(
-                GR_c_nrv,
-                (0, (-r1[n]+r2[n]-r3[n]+r4[n] for n in 1:D)...)
-            )
+            # get views based on random vector, GR(c,i+r3) and R(d,i+r4)
+            GR_c_r3_nrv = selectdim(GR_c_r3, ndims(GR_c_r3), nrv)
+            Rt_d_r4_nrv = selectdim(Rt_d_r4, ndims(Rt_d_r4), nrv)
+            # construct GR(c,i+r+r3), with r = r1-r2
+            GR_c_r3_nrv_r = ShiftedArrays.circshift(GR_c_r3_nrv, (0, (r2[n]-r1[n] for n in 1:D)...))
             if isnothing(tΔ) && isnothing(t0)
-                # evaluate G(0,Δ)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r1-r2)⋅GR(i+r1-r2+r3-r4,c)⋅R(i,d)
+                # evaluate G(0,Δ)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r1-r2)⋅GR(c,i+r+r3)⋅R(d,i+r4)
                 G0Δ_GΔ0[1, (mod1(1+r1[n]-r2[n], L[n]) for n in 1:D)...] -= sum(
-                    GR_nrv_c_shifted[i] * Rt_d_nrv[i] for i in eachindex(GR_nrv_c_shifted)
-                ) / (Nrv * length(GR_nrv_c_shifted))
+                    GR_c_r3_nrv_r[i] * Rt_d_r4_nrv[i] for i in eachindex(GR_c_r3_nrv_r)
+                ) / (Nrv * length(GR_c_r3_nrv_r))
             else
-                tβ_shift = ShiftedArrays.circshift(tΔ, (0, (-r1[n]+r2[n] for n in 1:D)...))
-                # evaluate G(0,Δ)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r1-r2)⋅conj(t[i+r1-r2])⋅t[i]⋅GR(i+r1-r2+r3-r4,c)⋅R(i,d)
+                # construct tΔ[i+r]
+                tΔ_r = ShiftedArrays.circshift(tΔ, (0, (r2[n]-r1[n] for n in 1:D)...))
+                # evaluate G(0,Δ)⋅G(Δ,0) += -δ(a,b)⋅δ(r,r1-r2)⋅tΔ[i+r]⋅t0[i]⋅GR(c,i+r+r3)⋅R(d,i+r4)
                 G0Δ_GΔ0[1, (mod1(1+r1[n]-r2[n], L[n]) for n in 1:D)...] -= sum(
-                    bconj(tβ_shift[i], conj_tΔ) * bconj(t0[i], conj_t0) * GR_nrv_c_shifted[i] * Rt_d_nrv[i] for i in eachindex(GR_nrv_c_shifted)
-                ) / (Nrv * length(GR_nrv_c_shifted))
+                    bconj(tΔ_r[i], conj_tΔ) * bconj(t0[i], conj_t0) * GR_c_r3_nrv_r[i] * Rt_d_r4_nrv[i] for i in eachindex(GR_c_r3_nrv_r)
+                ) / (Nrv * length(GR_c_r3_nrv_r))
             end
         end
     end
 
     # Account For Boundary Terms At τ = β
 
-    # G(0,Δ)⋅G(Δ,0) += -δ(c,d)⋅δ(r,r4-r3)⋅G(i+r1-r2+r3-r4,a|i,b)
-    #               += -δ(c,d)⋅δ(r,r4-r3)⋅GR(i+r1-r2+r3-r4,a)⋅R(i,b)
+    # G(0,Δ)⋅G(Δ,0) += -δ(c,d)⋅δ(r,r4-r3)⋅G(a,i+r1|b,i+r+r2)
+    #               += -δ(c,d)⋅δ(r,r4-r3)⋅GR(a,i+r1)⋅R(b,i+r+r2)
     if c == d
-        # iterate over random vectors
+        # iterate over all random vectors
         for nrv in 1:Nrv
-            # get views based on random vector
-            GR_a_nrv = selectdim(GR_a, ndims(GR_a), nrv)
-            Rt_b_nrv = selectdim(Rt_b, ndims(Rt_b), nrv)
-            # construct GR(i+r1-r2+r3-r4,a)
-            GR_a_nrv_shifted = ShiftedArrays.circshift(
-                GR_a_nrv,
-                (0, (-r1[n]+r2[n]-r3[n]+r4[n] for n in 1:D)...)
-            )
+            # get views based on random vector, GR(a,i+r1) and R(b,i+r2)
+            GR_a_r1_nrv = selectdim(GR_a_r1, ndims(GR_a_r1), nrv)
+            Rt_b_r2_nrv = selectdim(Rt_b_r2, ndims(Rt_b_r2), nrv)
+            # construct R(b,i+r+r2), with r = r4-r3
+            Rt_b_r2_nrv_r = ShiftedArrays.circshift(Rt_b_r2_nrv, (0, (r3[n]-r4[n] for n in 1:D)...))
             if isnothing(tΔ) && isnothing(t0)
-                # evaluate G(0,Δ)⋅G(Δ,0) += -δ(c,d)⋅δ(r,r4-r3)⋅GR(i+r1-r2+r3-r4,a)⋅R(i,b)
+                # evaluate G(0,Δ)⋅G(Δ,0) += -δ(c,d)⋅δ(r,r4-r3)⋅GR(a,i+r1)⋅R(b,i+r+r2)
                 G0Δ_GΔ0[end, (mod1(1+r4[n]-r3[n], L[n]) for n in 1:D)...] -= sum(
-                    GR_a_nrv_shifted[i] * Rt_b_nrv[i] for i in eachindex(GR_a_nrv_shifted)
-                ) / (Nrv * length(GR_a_nrv_shifted))
+                    GR_a_r1_nrv[i] * Rt_b_r2_nrv_r[i] for i in eachindex(Rt_b_r2_nrv_r)
+                ) / (Nrv * length(Rt_b_r2_nrv_r))
             else
-                tβ_shift = ShiftedArrays.circshift(tΔ, (0, (-r4[n]+r3[n] for n in 1:D)...))
-                # evaluate G(0,Δ)⋅G(Δ,0) += -δ(c,d)⋅δ(r,r4-r3)⋅conj(t[i+r4-r3])⋅t[i]⋅GR(i+r1-r2+r3-r4,a)⋅R(i,b)
+                # construct tΔ[i+r]
+                tΔ_r = ShiftedArrays.circshift(tΔ, (0, (r3[n]-r4[n] for n in 1:D)...))
+                # evaluate G(0,Δ)⋅G(Δ,0) += -δ(c,d)⋅δ(r,r4-r3)⋅tΔ[i+r]⋅t0[i]⋅GR(a,i+r1)⋅R(b,i+r+r2)
                 G0Δ_GΔ0[end, (mod1(1+r4[n]-r3[n], L[n]) for n in 1:D)...] -= sum(
-                    bconj(tβ_shift[i], conj_tΔ) * bconj(t0[i], conj_t0) * GR_a_nrv_shifted[i] * Rt_b_nrv[i] for i in eachindex(GR_a_nrv_shifted)
-                ) / (Nrv * length(GR_a_nrv_shifted))
+                    bconj(tΔ_r[i], conj_tΔ) * bconj(t0[i], conj_t0) * GR_a_r1_nrv[i] * Rt_b_r2_nrv_r[i] for i in eachindex(Rt_b_r2_nrv_r)
+                ) / (Nrv * length(Rt_b_r2_nrv_r))
             end
         end
     end
