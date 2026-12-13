@@ -72,6 +72,11 @@ function GreensEstimator(
     tol::E = fermion_det_matrix.cgs.tol
 ) where {D, T<:Number, E<:AbstractFloat}
 
+    # each pair contraction averages over pairs of distinct random vectors
+    if Nrv < 2
+        throw(ArgumentError("At least two random vectors are required, got Nrv = $Nrv."))
+    end
+
     (; unit_cell, lattice) = model_geometry
     # number of orbitals per unit cell
     n = unit_cell.n
@@ -85,13 +90,13 @@ function GreensEstimator(
     Lτ = V ÷ (n * N)
 
     # allocate for greens estimator
-    Rt = zeros(Complex{T}, Lτ, n, L..., Nrv)
-    GR = zeros(Complex{T}, Lτ, n, L..., Nrv)
-    MtR = zeros(Complex{T}, V)
-    tmp = zeros(Complex{T}, L..., Lτ+1)
-    CΔ0 = zeros(Complex{T}, Lτ+1, L...)
-    A = zeros(Complex{T}, 2*N*Lτ)
-    B = zeros(Complex{T}, 2*N*Lτ)
+    Rt = zeros(Complex{E}, Lτ, n, L..., Nrv)
+    GR = zeros(Complex{E}, Lτ, n, L..., Nrv)
+    MtR = zeros(Complex{E}, V)
+    tmp = zeros(Complex{E}, L..., Lτ+1)
+    CΔ0 = zeros(Complex{E}, Lτ+1, L...)
+    A = zeros(Complex{E}, 2*N*Lτ)
+    B = zeros(Complex{E}, 2*N*Lτ)
     A′ = reshape(A, 2*Lτ, L...)
     A″ = reshape(view(A, 1:N*Lτ), Lτ, L...)
     gfft! = plan_fft!(A′, flags=FFTW.PATIENT)
@@ -123,7 +128,7 @@ end
 
 # update the greens estimator to reflect the current fermion determinant matrix
 function update_greens_estimator!(
-    greens_estimator::GreensEstimator{T},
+    greens_estimator::GreensEstimator{E},
     fermion_det_matrix::FermionDetMatrix{T,E};
     preconditioner = I,
     rng = Random.default_rng(),
