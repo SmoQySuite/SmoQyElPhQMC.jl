@@ -8,6 +8,8 @@ docs/build/
 # documentation pages generated from tutorials/ and examples/ by docs/make.jl
 docs/src/tutorials/
 docs/src/examples/
+# copied from NEWS.md by docs/make.jl
+docs/src/news.md
 literate_scripts/*/
 example_scripts/*/
 *.jld2
