@@ -552,14 +552,14 @@ function run_simulation(
             Δτ = Δτ
         )
 
-        # Update the chemical potential to achieve the target density.
+        # Update the chemical potential to achieve the target density, reusing the
+        # Green's function estimate made for the measurements.
         update_chemical_potential!(
             fermion_det_matrix, greens_estimator;
             chemical_potential_tuner = chemical_potential_tuner,
             tight_binding_parameters = tight_binding_parameters,
             fermion_path_integral = fermion_path_integral,
-            preconditioner = preconditioner,
-            rng = rng, tol = tol, maxiter = maxiter
+            update_greens_estimator = false
         )
 
         # Write checkpoint file.
