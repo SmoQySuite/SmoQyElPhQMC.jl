@@ -1,6 +1,6 @@
 # Tests for the pseudo-fermion field calculator, using the 3×2 square lattice models of DerivativeSetup.
-# With A = M⋅Λ, the pseudo-fermion fields are sampled as Φ = A†⋅R, and the fermionic action is
-# Sf = Φ†⋅[A†⋅A]⁻¹⋅Φ, so immediately after sampling Sf = |R|².
+# With A = M⋅Λ, the pseudo-fermion fields are sampled as Φ = Aᵀ⋅R, and the fermionic action is
+# Sf = Φᵀ⋅[Aᵀ⋅A]⁻¹⋅Φ, so immediately after sampling Sf = |R|².
 @testsnippet PFFSetup begin
 
     using SmoQyElPhQMC: sample_pseudofermion_fields!, calculate_fermionic_action!, calculate_derivative_fermionic_action!

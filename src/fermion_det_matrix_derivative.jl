@@ -4,7 +4,7 @@
 # so for vectors u and v with imaginary time running fastest
 #   ⟨u|∂M/∂x|v⟩ = Σ_l ⟨u[l]|∂B[l]/∂x|w[l]⟩,   w[l] = -v[l-1] for l > 1,   w[1] = +v[Lτ].
 # The propagators are
-#   Sym:  B[l] = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]†,   Γ[l] = Γ_Nc[l]⋯Γ_1[l] ≈ exp(-Δτ⋅K[l]/2),
+#   Sym:  B[l] = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]ᵀ,   Γ[l] = Γ_Nc[l]⋯Γ_1[l] ≈ exp(-Δτ⋅K[l]/2),
 #   Asym: B[l] = exp(-Δτ⋅V[l])⋅Γ[l],          Γ[l] = Γ_Nc[l]⋯Γ_1[l] ≈ exp(-Δτ⋅K[l]),
 # where Γ_c[l] is the Hermitian checkerboard matrix for color c. Holstein couplings enter through
 # V[l] and SSH couplings through K[l], and ∂B[l]/∂x follows from the product rule, using
@@ -49,23 +49,23 @@ function mul_νRe∂M∂x!(
     # v′[l] = w[l], where w[l] = -v[l-1] for l > 1 and w[1] = +v[Lτ]
     @views @. v′[2:end,:] = -v′[2:end,:]
 
-    # v′[l] = Γ[l]†|w[l]⟩
+    # v′[l] = Γ[l]ᵀ|w[l]⟩
     checkerboard_lmul!(v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt, adjoint = true)
 
-    # v′[l] = exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩
+    # v′[l] = exp(-Δτ⋅V[l])⋅Γ[l]ᵀ|w[l]⟩
     @. v′ = expnΔτV * v′
 
-    # v′[l] = B[l]|w[l]⟩ = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩
+    # v′[l] = B[l]|w[l]⟩ = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]ᵀ|w[l]⟩
     checkerboard_lmul!(v′, checkerboard_neighbor_table, coshΔτt, sinhΔτt, adjoint = false)
 
     # u′[l] = u[l]
     copyto!(u′, u)
 
-    # Γ[l] is not Hermitian, so Γ[l] and Γ[l]† must be distinguished, although each Γ_c[l] is Hermitian.
+    # Γ[l] is not Hermitian, so Γ[l] and Γ[l]ᵀ must be distinguished, although each Γ_c[l] is Hermitian.
 
-    # First, evaluate terms from ⟨u[l]|[∂Γ[l]/∂x]⋅exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩.
-    # At this point |u′[l]⟩ = |u[l]⟩ and |v′[l]⟩ = B[l]|w[l]⟩ = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩.
-    # Either branch below ends with |u′[l]⟩ = Γ[l]†|u[l]⟩ and |v′[l]⟩ = Γ[l]⁻¹⋅B[l]|w[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩.
+    # First, evaluate terms from ⟨u[l]|[∂Γ[l]/∂x]⋅exp(-Δτ⋅V[l])⋅Γ[l]ᵀ|w[l]⟩.
+    # At this point |u′[l]⟩ = |u[l]⟩ and |v′[l]⟩ = B[l]|w[l]⟩ = Γ[l]⋅exp(-Δτ⋅V[l])⋅Γ[l]ᵀ|w[l]⟩.
+    # Either branch below ends with |u′[l]⟩ = Γ[l]ᵀ|u[l]⟩ and |v′[l]⟩ = Γ[l]⁻¹⋅B[l]|w[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]ᵀ|w[l]⟩.
 
     # check if there are any ssh couplings
     if Nssh > 0
@@ -73,7 +73,7 @@ function mul_νRe∂M∂x!(
         for color in Ncolors:-1:1
             # calculate -ν⋅Re[⟨u′|Δτ⋅∂Kc/∂x|v′⟩]
             _mul_νReΔτ∂Kc∂x!(νRe∂M∂x, -ν, u′, v′, fermion_det_matrix, elph, Δτ/2, color)
-            # |u′⟩ := Γ_c|u′⟩ = Γ_c†|u′⟩
+            # |u′⟩ := Γ_c|u′⟩ = Γ_cᵀ|u′⟩
             checkerboard_lmul!(
                 u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
                 adjoint = false, interval = checkerboard_colors[color]
@@ -85,7 +85,7 @@ function mul_νRe∂M∂x!(
             )
         end
     else
-        # |u′⟩ := Γ†|u′⟩
+        # |u′⟩ := Γᵀ|u′⟩
         checkerboard_lmul!(
             u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
             adjoint = true
@@ -97,8 +97,8 @@ function mul_νRe∂M∂x!(
         )
     end
 
-    # Second, evaluate terms from ⟨u[l]|Γ[l]⋅[∂exp(-Δτ⋅V[l])/∂x]⋅Γ[l]†|w[l]⟩.
-    # At this point |u′[l]⟩ = Γ[l]†|u[l]⟩ and |v′[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]†|w[l]⟩.
+    # Second, evaluate terms from ⟨u[l]|Γ[l]⋅[∂exp(-Δτ⋅V[l])/∂x]⋅Γ[l]ᵀ|w[l]⟩.
+    # At this point |u′[l]⟩ = Γ[l]ᵀ|u[l]⟩ and |v′[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]ᵀ|w[l]⟩.
 
     # check if there are any holstein couplings
     if Nholstein > 0
@@ -106,13 +106,13 @@ function mul_νRe∂M∂x!(
         _mul_νReΔτ∂V∂x!(νRe∂M∂x, -ν, u′, v′, elph)
     end
 
-    # |u′[l]⟩ := exp(-Δτ⋅V[l])|u′[l]⟩ so that |u′[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]†|u[l]⟩
+    # |u′[l]⟩ := exp(-Δτ⋅V[l])|u′[l]⟩ so that |u′[l]⟩ = exp(-Δτ⋅V[l])⋅Γ[l]ᵀ|u[l]⟩
     @. u′ *= expnΔτV
 
-    # |v′[l]⟩ := exp(+Δτ⋅V[l])|v′[l]⟩ so that |v′[l]⟩ = Γ[l]†|w[l]⟩
+    # |v′[l]⟩ := exp(+Δτ⋅V[l])|v′[l]⟩ so that |v′[l]⟩ = Γ[l]ᵀ|w[l]⟩
     @. v′ *= inv(expnΔτV)
 
-    # Lastly, evaluate terms from ⟨u[l]|Γ[l]⋅exp(-Δτ⋅V[l])⋅[∂Γ[l]†/∂x]|w[l]⟩, where Γ[l]† = Γ_1[l]⋯Γ_Nc[l].
+    # Lastly, evaluate terms from ⟨u[l]|Γ[l]⋅exp(-Δτ⋅V[l])⋅[∂Γ[l]ᵀ/∂x]|w[l]⟩, where Γ[l]ᵀ = Γ_1[l]⋯Γ_Nc[l].
 
     # check if there are any ssh couplings
     if Nssh > 0
@@ -120,7 +120,7 @@ function mul_νRe∂M∂x!(
         for color in 1:Ncolors
             # calculate -ν⋅Re[⟨u′|Δτ⋅∂Kc/∂x|v′⟩]
             _mul_νReΔτ∂Kc∂x!(νRe∂M∂x, -ν, u′, v′, fermion_det_matrix, elph, Δτ/2, color)
-            # |u′⟩ := Γ_c|u′⟩ = Γ_c†|u′⟩
+            # |u′⟩ := Γ_c|u′⟩ = Γ_cᵀ|u′⟩
             checkerboard_lmul!(
                 u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
                 adjoint = false, interval = checkerboard_colors[color]
@@ -200,7 +200,7 @@ function mul_νRe∂M∂x!(
         for color in Ncolors:-1:1
             # calculate -ν⋅Re[⟨u′|Δτ⋅∂Kc/∂x|v′⟩]
             _mul_νReΔτ∂Kc∂x!(νRe∂M∂x, -ν, u′, v′, fermion_det_matrix, elph, Δτ, color)
-            # |u′⟩ := Γ_c|u′⟩ = Γ_c†|u′⟩
+            # |u′⟩ := Γ_c|u′⟩ = Γ_cᵀ|u′⟩
             checkerboard_lmul!(
                 u′, checkerboard_neighbor_table, coshΔτt, sinhΔτt,
                 adjoint = false, interval = checkerboard_colors[color]

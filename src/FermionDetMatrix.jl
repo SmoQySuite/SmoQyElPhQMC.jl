@@ -249,7 +249,7 @@ function size(fermion_det_matrix::FermionDetMatrix, dim::Integer)
 end
 
 
-# evaluate v′ = [M†⋅M]⁻¹⋅v, first updating the preconditioner to reflect M if update_preconditioner is true
+# evaluate v′ = [Mᵀ⋅M]⁻¹⋅v, first updating the preconditioner to reflect M if update_preconditioner is true
 function ldiv!(
     v′::AbstractVecOrMat{Complex{E}},
     fermion_det_matrix::FermionDetMatrix{T, E},
@@ -274,7 +274,7 @@ function ldiv!(
     return iters, ϵ
 end
 
-# evaluate v = [M†⋅M]⁻¹⋅v, first updating the preconditioner to reflect M if update_preconditioner is true
+# evaluate v = [Mᵀ⋅M]⁻¹⋅v, first updating the preconditioner to reflect M if update_preconditioner is true
 function ldiv!(
     fermion_det_matrix::FermionDetMatrix{T, E},
     v::AbstractVecOrMat{Complex{E}};
@@ -298,9 +298,9 @@ function ldiv!(
 end
 
 
-# In the function names below, `t` denotes the adjoint, e.g. `mul_Mt!` evaluates M†⋅v.
+# In the function names below, `t` denotes the adjoint, e.g. `mul_Mt!` evaluates Mᵀ⋅v.
 
-# evaluate v = M†⋅M⋅v
+# evaluate v = Mᵀ⋅M⋅v
 function lmul!(
     fermion_det_matrix::FermionDetMatrix,
     v::AbstractVecOrMat
@@ -312,7 +312,7 @@ function lmul!(
 end
 
 
-# evaluate v′ = M†⋅M⋅v
+# evaluate v′ = Mᵀ⋅M⋅v
 function mul!(
     v′::AbstractVecOrMat,
     fermion_det_matrix::FermionDetMatrix,
@@ -325,7 +325,7 @@ function mul!(
 end
 
 
-# evaluate v = M†⋅M⋅v
+# evaluate v = Mᵀ⋅M⋅v
 function lmul_MtM!(
     fermion_det_matrix::FermionDetMatrix,
     v::AbstractVecOrMat
@@ -337,7 +337,7 @@ function lmul_MtM!(
 end
 
 
-# evaluate v′ = M†⋅M⋅v
+# evaluate v′ = Mᵀ⋅M⋅v
 function mul_MtM!(
     v′::AbstractVecOrMat,
     fermion_det_matrix::FermionDetMatrix,
@@ -352,7 +352,7 @@ function mul_MtM!(
 end
 
 
-# evaluate v = M⋅M†⋅v
+# evaluate v = M⋅Mᵀ⋅v
 function lmul_MMt!(
     fermion_det_matrix::FermionDetMatrix,
     v::AbstractVecOrMat
@@ -365,7 +365,7 @@ function lmul_MMt!(
 end
 
 
-# evaluate v′ = M⋅M†⋅v
+# evaluate v′ = M⋅Mᵀ⋅v
 function mul_MMt!(
     v′::AbstractVecOrMat,
     fermion_det_matrix::FermionDetMatrix,
@@ -409,16 +409,16 @@ function mul_M!(
     # v′[l] = v[l-1]
     circshift!(u′, u, (1,0))
 
-    # v′[l] = exp(-Δτ⋅K[l]/2)†⋅v[l-1]
+    # v′[l] = exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
     checkerboard_lmul!(
         u′, checkerboard_neighbor_table,  coshΔτt, sinhΔτt,
         adjoint = true, interval = 1:size(checkerboard_neighbor_table, 2)
     )
 
-    # v′[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)†⋅v[l-1]
+    # v′[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
     @. u′ = expnΔτV * u′
 
-    # v′[l] = B[l]⋅v[l-1] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)†⋅v[l-1]
+    # v′[l] = B[l]⋅v[l-1] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l-1]
     checkerboard_lmul!(
         u′, checkerboard_neighbor_table,  coshΔτt, sinhΔτt,
         adjoint = false, interval = 1:size(checkerboard_neighbor_table, 2)
@@ -478,7 +478,7 @@ function mul_M!(
 end
 
 
-# evaluate v = M†⋅v
+# evaluate v = Mᵀ⋅v
 function lmul_Mt!(
     fermion_det_matrix::FermionDetMatrix,
     v::AbstractVecOrMat
@@ -492,7 +492,7 @@ function lmul_Mt!(
 end
 
 
-# evaluate v′ = M†⋅v
+# evaluate v′ = Mᵀ⋅v
 function mul_Mt!(
     v′::AbstractVecOrMat,
     fermion_det_matrix::SymFermionDetMatrix,
@@ -505,16 +505,16 @@ function mul_Mt!(
     u = reshaped(v, Lτ, N)
     u′ = reshaped(v′, Lτ, N)
 
-    # v′[l] = exp(-Δτ⋅K[l]/2)†⋅v[l]
+    # v′[l] = exp(-Δτ⋅K[l]/2)ᵀ⋅v[l]
     checkerboard_mul!(
         u′, u, checkerboard_neighbor_table,  coshΔτt, sinhΔτt,
         adjoint = true, interval = 1:size(checkerboard_neighbor_table, 2)
     )
 
-    # v′[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)†⋅v[l]
+    # v′[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l]
     @. u′ = expnΔτV * u′
 
-    # v′[l] = B†[l]⋅v[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)†⋅v[l]
+    # v′[l] = Bᵀ[l]⋅v[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2)ᵀ⋅v[l]
     checkerboard_lmul!(
         u′, checkerboard_neighbor_table,  coshΔτt, sinhΔτt,
         adjoint = false, interval = 1:size(checkerboard_neighbor_table, 2)
@@ -522,21 +522,21 @@ function mul_Mt!(
 
     # iterate over orbitals
     @inbounds for i in axes(u, 2)
-        # record v′[Lτ] = v[Lτ] + B†[1]⋅v[1] for l = Lτ
+        # record v′[Lτ] = v[Lτ] + Bᵀ[1]⋅v[1] for l = Lτ
         vp_Lτ_i = u[Lτ,i] + u′[1,i]
         # iterate over imaginary-time slices
         @simd for l in 1:Lτ-1
-            # v′[l] = v[l] - B†[l+1]⋅v[l+1] for l < Lτ
+            # v′[l] = v[l] - Bᵀ[l+1]⋅v[l+1] for l < Lτ
             u′[l,i] = u[l,i] - u′[l+1,i]
         end
-        # apply v′[Lτ] = v[Lτ] + B†[1]⋅v[1] for l = Lτ
+        # apply v′[Lτ] = v[Lτ] + Bᵀ[1]⋅v[1] for l = Lτ
         u′[Lτ,i] = vp_Lτ_i
     end
 
     return nothing
 end
 
-# evaluate v′ = M†⋅v
+# evaluate v′ = Mᵀ⋅v
 function mul_Mt!(
     v′::AbstractVecOrMat,
     fermion_det_matrix::AsymFermionDetMatrix,
@@ -552,7 +552,7 @@ function mul_Mt!(
     # v′[l] = exp(-Δτ⋅V[l])⋅v[l]
     @. u′ = expnΔτV * u
 
-    # v′[l] = B†[l]⋅v[l] = exp(-Δτ⋅K[l])†⋅exp(-Δτ⋅V[l])⋅v[l]
+    # v′[l] = Bᵀ[l]⋅v[l] = exp(-Δτ⋅K[l])ᵀ⋅exp(-Δτ⋅V[l])⋅v[l]
     checkerboard_lmul!(
         u′, checkerboard_neighbor_table,  coshΔτt, sinhΔτt,
         adjoint = true, interval = 1:size(checkerboard_neighbor_table, 2)
@@ -560,14 +560,14 @@ function mul_Mt!(
 
     # iterate over orbitals
     @inbounds for i in axes(u, 2)
-        # record v′[Lτ] = v[Lτ] + B†[1]⋅v[1] for l = Lτ
+        # record v′[Lτ] = v[Lτ] + Bᵀ[1]⋅v[1] for l = Lτ
         vp_Lτ_i = u[Lτ,i] + u′[1,i]
         # iterate over imaginary-time slices
         @simd for l in 1:Lτ-1
-            # v′[l] = v[l] - B†[l+1]⋅v[l+1] for l < Lτ
+            # v′[l] = v[l] - Bᵀ[l+1]⋅v[l+1] for l < Lτ
             u′[l,i] = u[l,i] - u′[l+1,i]
         end
-        # apply v′[Lτ] = v[Lτ] + B†[1]⋅v[1] for l = Lτ
+        # apply v′[Lτ] = v[Lτ] + Bᵀ[1]⋅v[1] for l = Lτ
         u′[Lτ,i] = vp_Lτ_i
     end
 

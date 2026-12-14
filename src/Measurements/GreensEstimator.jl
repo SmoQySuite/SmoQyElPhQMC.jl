@@ -173,9 +173,9 @@ function update_greens_estimator!(
     for n in axes(R, 2)
         R′ = @view R[:, n]
         GR′ = @view GR[:, n]
-        # calculate M†⋅R
+        # calculate Mᵀ⋅R
         mul_Mt!(MtR, fermion_det_matrix, R′)
-        # solve [M†⋅M]⋅x = M†⋅R, so that x = M⁻¹⋅R = G⋅R, with the preconditioner already updated above
+        # solve [Mᵀ⋅M]⋅x = Mᵀ⋅R, so that x = M⁻¹⋅R = G⋅R, with the preconditioner already updated above
         iters, ϵ = ldiv!(
             GR′, fermion_det_matrix, MtR,
             preconditioner = preconditioner,
@@ -254,7 +254,7 @@ end
 
 
 # measure G(Δ,0)⋅G(Δ,0) = (1/N) sum_i G(a,i+r+r₁,τ|b,i+r₂,0)⋅G(c,i+r+r₃,τ|d,i+r₄,0)
-#                       = (1/N) sum_i ⟨a(i+r+r₁,τ)⋅b†(i+r₂,0)⟩⋅⟨c(i+r+r₃,τ)⋅d†(i+r₄,0)⟩
+#                       = (1/N) sum_i ⟨a(i+r+r₁,τ)⋅bᵀ(i+r₂,0)⟩⋅⟨c(i+r+r₃,τ)⋅dᵀ(i+r₄,0)⟩
 # for all Δ, where Δ = (r, τ) are displacements in space-time. The letters (a,b,c,d) denote
 # the orbital species, and (r₁,r₂,r₃,r₄) are static displacements in unit cells.
 # The sum over i runs over all N unit cells and averages over translation symmetry.
@@ -409,7 +409,7 @@ end
 
 
 # measure G(Δ,Δ)⋅G(0,0) = (1/N) sum_i G(a,i+r+r₁,τ|b,i+r+r₂,τ)⋅G(c,i+r₃,0|d,i+r₄,0)
-#                       = (1/N) sum_i ⟨a(i+r+r₁,τ)⋅b†(i+r+r₂,τ)⟩⋅⟨c(i+r₃,0)⋅d†(i+r₄,0)⟩
+#                       = (1/N) sum_i ⟨a(i+r+r₁,τ)⋅bᵀ(i+r+r₂,τ)⟩⋅⟨c(i+r₃,0)⋅dᵀ(i+r₄,0)⟩
 # for all Δ, where Δ = (r, τ) are displacements in space-time. The letters (a,b,c,d) denote
 # the orbital species, and (r₁,r₂,r₃,r₄) are static displacements in unit cells.
 # The sum over i runs over all N unit cells and averages over translation symmetry.
@@ -506,7 +506,7 @@ end
 
 
 # measure G(0,Δ)⋅G(Δ,0) = (1/N) sum_i G(a,i+r₁,0|b,i+r+r₂,τ)⋅G(c,i+r+r₃,τ|d,i+r₄,0)
-#                       = (1/N) sum_i -⟨b†(i+r+r₂,τ)⋅a(i+r₁,0)⟩⋅⟨c(i+r+r₃,τ)⋅d†(i+r₄,0)⟩
+#                       = (1/N) sum_i -⟨bᵀ(i+r+r₂,τ)⋅a(i+r₁,0)⟩⋅⟨c(i+r+r₃,τ)⋅dᵀ(i+r₄,0)⟩
 # for all Δ, where Δ = (r, τ) are displacements in space-time. The letters (a,b,c,d) denote
 # the orbital species, and (r₁,r₂,r₃,r₄) are static displacements in unit cells.
 # The sum over i runs over all N unit cells and averages over translation symmetry.

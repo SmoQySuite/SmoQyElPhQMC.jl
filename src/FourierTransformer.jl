@@ -3,11 +3,11 @@
 #   (U⋅v)[n,i] = Σ_l exp(-i⋅ωₙ⋅τ_l)⋅v[l,i] / √Lτ,   ωₙ = (2n-1)⋅π/β,   τ_l = (l-1)⋅Δτ,
 # so that ωₙ⋅τ_l = π⋅(2n-1)⋅(l-1)/Lτ. Writing exp(-i⋅ωₙ⋅τ_l) = exp(-2πi⋅(n-1)⋅(l-1)/Lτ)⋅θ[l] with
 # θ[l] = exp(-iπ⋅(l-1)/Lτ), U is a phase twist by θ followed by a normalized FFT, and
-# U⁻¹ = U† is a normalized inverse FFT followed by a twist by θ* = 1/θ.
+# U⁻¹ = Uᵀ is a normalized inverse FFT followed by a twist by θ* = 1/θ.
 #
 # The phase twist accounts for the antiperiodic boundary condition in the fermion determinant
 # matrix M, which has I on its diagonal, -B[l] below it and +B[1] in its top-right corner.
-# If B[l] = B̄ on every time slice, then U⋅M⋅U† is block diagonal in frequency, with the N × N block
+# If B[l] = B̄ on every time slice, then U⋅M⋅Uᵀ is block diagonal in frequency, with the N × N block
 #   I - exp(-i⋅ωₙ⋅Δτ)⋅B̄
 # at each frequency ωₙ. The KPM preconditioner uses this to approximate M⁻¹.
 struct FourierTransformer{T<:AbstractFloat,Tfft<:AbstractFFTs.Plan,Tifft<:AbstractFFTs.Plan}

@@ -7,7 +7,7 @@
 # and (P⋅w)[Lτ] = w[1], with a diagonal matrix stored as the Lτ×N array Λ[l,i], where
 #   Λ[l,i] = s[l] ⋅ ∏ exp(+Δτ⋅(α⋅x[p,l] + α₃⋅x[p,l]³)/2),   s[1] = +1,   s[l] = -1 for l > 1,
 # and the product runs over the particle-hole symmetric Holstein couplings acting on orbital i,
-# each with its own coupling constants α, α₃ and phonon mode p. Because Λ is real, Λᵀ = Λ†.
+# each with its own coupling constants α, α₃ and phonon mode p.
 
 # calculate the diagonal elements Λ[l,i] of the Holstein shift matrix
 function update_Λ!(

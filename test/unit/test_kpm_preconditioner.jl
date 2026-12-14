@@ -1,5 +1,5 @@
 # Tests for the KPM preconditioner, using the 3×2 square lattice models of DerivativeSetup.
-# In frequency space the preconditioner applies (M̃ₙ†⋅M̃ₙ)⁻¹ to each block M̃ₙ = I - exp(-i⋅ϕₙ)⋅B̄
+# In frequency space the preconditioner applies (M̃ₙᵀ⋅M̃ₙ)⁻¹ to each block M̃ₙ = I - exp(-i⋅ϕₙ)⋅B̄
 # of the fermion determinant matrix M̄ built from the averaged propagator B̄.
 @testsnippet KPMSetup begin
 
@@ -37,7 +37,7 @@
     # dense preconditioner P⁻¹
     dense_preconditioner(P, n) = dense_operator((y, x) -> ldiv!(y, P, x), n)
 
-    # dense (M̄†⋅M̄)⁻¹, where M̄ is the fermion determinant matrix with B̄ on every time slice
+    # dense (M̄ᵀ⋅M̄)⁻¹, where M̄ is the fermion determinant matrix with B̄ on every time slice
     function dense_exact_preconditioner(B̄, Lτ)
         N = size(B̄, 1)
         M̄ = zeros(ComplexF64, N*Lτ, N*Lτ)
@@ -77,7 +77,7 @@ end
     end
 end
 
-@testitem "KPM preconditioner converges to (M̄†M̄)⁻¹ with expansion order" tags=[:unit] setup=[DerivativeSetup, DenseFermionDetMatrix, KPMSetup] begin
+@testitem "KPM preconditioner converges to (M̄ᵀM̄)⁻¹ with expansion order" tags=[:unit] setup=[DerivativeSetup, DenseFermionDetMatrix, KPMSetup] begin
 
     for complex_hoppings in (false, true), FDM in FDM_TYPES
         fdm, P = build_preconditioner(FDM, complex_hoppings = complex_hoppings, a1 = 20, a2 = 20)

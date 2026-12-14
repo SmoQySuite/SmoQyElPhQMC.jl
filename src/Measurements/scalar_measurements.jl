@@ -1,5 +1,5 @@
 # In the functions below, Rt = conj(R) and GR = G⋅R for each random vector R, so that a single random vector
-# gives the estimate Rₙ†⋅G⋅Rₙ = ∑ Rtₙ⋅GRₙ of Tr[G], and (GRₙ)[r]⋅Rtₙ[r] of the diagonal element G[r,r].
+# gives the estimate Rₙᵀ⋅G⋅Rₙ = ∑ Rtₙ⋅GRₙ of Tr[G], and (GRₙ)[r]⋅Rtₙ[r] of the diagonal element G[r,r].
 
 # measure the density for a single spin species, averaged over the sites of the specified orbital species
 function measure_n(
@@ -47,12 +47,12 @@ function measure_Nsqrd(
     Rt = reshape(greens_estimator.Rt, V, Nrv)
     GR = reshape(greens_estimator.GR, V, Nrv)
 
-    # [I-G]ᵢ = Tr[I] - Rᵢ†⋅G⋅Rᵢ is the estimate of Tr[I-G] from random vector i, stored in ImGᵢ,
+    # [I-G]ᵢ = Tr[I] - Rᵢᵀ⋅G⋅Rᵢ is the estimate of Tr[I-G] from random vector i, stored in ImGᵢ,
     # for which ∑_{i<j} [I-G]ᵢ⋅[I-G]ⱼ = [(∑ᵢ[I-G]ᵢ)² - ∑ᵢ[I-G]ᵢ²]/2
     ImG_sum = zero(Complex{T})
     ImG_sqrd_sum = zero(Complex{T})
 
-    # ∑_{i<j} (Rⱼ†⋅G⋅Rᵢ)⋅(Rᵢ†⋅G⋅Rⱼ) estimates Tr[G²] for each pair
+    # ∑_{i<j} (Rⱼᵀ⋅G⋅Rᵢ)⋅(Rᵢᵀ⋅G⋅Rⱼ) estimates Tr[G²] for each pair
     TrGsqrd = zero(Complex{T})
 
     # iterate over first random vector
@@ -128,7 +128,7 @@ function measure_double_occ(
         # iterate over random vectors
         for i in 1:Nrv
             # aᵢ = 1 - (G⋅Rᵢ)[r]⋅Rᵢ[r]* is the estimate of 1 - G[r,r] = ⟨n[r]⟩ from random vector i, which is
-            # unbiased as E[(G⋅Rᵢ)[r]⋅Rᵢ[r]*] = ∑ₛ G[r,s]⋅E[Rᵢ[s]⋅Rᵢ[r]*] = G[r,r] for E[Rᵢ⋅Rᵢ†] = I
+            # unbiased as E[(G⋅Rᵢ)[r]⋅Rᵢ[r]*] = ∑ₛ G[r,s]⋅E[Rᵢ[s]⋅Rᵢ[r]*] = G[r,r] for E[Rᵢ⋅Rᵢᵀ] = I
             a = 1 - GR[r, i] * Rt[r, i]
             a_sum += a
             a2_sum += a^2
@@ -150,6 +150,6 @@ function measure_double_occ(
 end
 
 
-# calculate ∑ x⋅y without conjugating x, so that ∑ Rt⋅GR = R†⋅G⋅R, using BLAS for strided vectors
+# calculate ∑ x⋅y without conjugating x, so that ∑ Rt⋅GR = Rᵀ⋅G⋅R, using BLAS for strided vectors
 _dotu(x::AbstractArray, y::AbstractArray) = sum(Base.splat(*), zip(x, y))
 _dotu(x::StridedVector{T}, y::StridedVector{T}) where {T<:LinearAlgebra.BlasComplex} = LinearAlgebra.BLAS.dotu(x, y)

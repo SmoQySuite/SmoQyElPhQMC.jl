@@ -62,7 +62,7 @@
         return inv(M)
     end
 
-    # V unit-modulus Fourier vectors, for which (1/V)⋅∑ₙRₙRₙ† = I exactly
+    # V unit-modulus Fourier vectors, for which (1/V)⋅∑ₙRₙRₙᵀ = I exactly
     fourier_vectors(V) = [cis(2π * j * k / V) for j in 0:V-1, k in 0:V-1]
 
     # replace the random vectors R of the estimator, and set G⋅R using the dense G
@@ -75,7 +75,7 @@
     # index of orbital a in unit cell x (wrapped) at time slice τ, in the vectors of the estimator
     site_index(ge, τ, a, x) = 1 + τ + ge.Lτ * ((a - 1) + ge.n * (mod(x[1], ge.L[1]) + ge.L[1] * mod(x[2], ge.L[2])))
 
-    # G(a,x,τ₁|b,y,τ₂) for time slices τ₁, τ₂ ∈ [0,Lτ), with the equal-time convention G(τ|τ) = ⟨c⋅c†⟩
+    # G(a,x,τ₁|b,y,τ₂) for time slices τ₁, τ₂ ∈ [0,Lτ), with the equal-time convention G(τ|τ) = ⟨c⋅cᵀ⟩
     Gel(ge, Gm, τ1, a, x, τ2, b, y) = Gm[site_index(ge, τ1, a, x), site_index(ge, τ2, b, y)]
 
     # δ(a,b)⋅δ(x,y), with x and y wrapped
@@ -170,7 +170,7 @@ end
         G = dense_inverse(fdm)
         V = size(G, 1)
 
-        # with two identical random vectors the pair estimates are those of the fixed matrix Ĝ = (G⋅R)⋅R†
+        # with two identical random vectors the pair estimates are those of the fixed matrix Ĝ = (G⋅R)⋅Rᵀ
         ge = GreensEstimator(fdm, model_geometry, Nrv = 2)
         R = cis.(2π .* rand(rng, V))
         set_random_vectors!(ge, [R R], G)

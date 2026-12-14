@@ -84,7 +84,7 @@ end
 # Dense reference matrices for a fermion determinant matrix, built from its stored
 # checkerboard factors and exp(-Δτ⋅V) arrays. On time slice l, with the checkerboard
 # matrix Γ_l = B_{h₂} ⋯ B_{h₁} (see checkerboard_matrix_multiply.jl), the propagators are
-#   B_l = Γ_l⋅exp(-Δτ⋅V_l)⋅Γ_l†  for a SymFermionDetMatrix,
+#   B_l = Γ_l⋅exp(-Δτ⋅V_l)⋅Γ_lᵀ  for a SymFermionDetMatrix,
 #   B_l = exp(-Δτ⋅V_l)⋅Γ_l       for an AsymFermionDetMatrix,
 # and M has the identity on its diagonal, -B_l below it, and +B_1 in its top-right corner.
 # Vectors are indexed with imaginary time running fastest, matching an Lτ×N array.

@@ -1,10 +1,10 @@
 # Tests for the density, double occupancy and ⟨N²⟩ measurements. With two identical random vectors R, each
-# estimate equals its formula evaluated with Ĝ = (G⋅R)⋅R† in place of G, which is compared with a dense reference.
+# estimate equals its formula evaluated with Ĝ = (G⋅R)⋅Rᵀ in place of G, which is compared with a dense reference.
 @testsnippet ScalarSetup begin
 
     using SmoQyElPhQMC: measure_n, measure_double_occ, measure_Nsqrd
 
-    # estimator with two identical random vectors R, and the corresponding Ĝ = (G⋅R)⋅R†
+    # estimator with two identical random vectors R, and the corresponding Ĝ = (G⋅R)⋅Rᵀ
     function identical_vector_estimator(fdm, model_geometry, G, rng)
         ge = GreensEstimator(fdm, model_geometry, Nrv = 2)
         R = cis.(2π .* rand(rng, ge.V))

@@ -77,7 +77,7 @@ end
     P[1,Lτ] = 1
     M = I + kron(B, P)
 
-    # U⋅M⋅U† only couples orbitals at the same frequency, with block I - exp(-i⋅ωₙ⋅Δτ)⋅B
+    # U⋅M⋅Uᵀ only couples orbitals at the same frequency, with block I - exp(-i⋅ωₙ⋅Δτ)⋅B
     Mω = D * M * D'
     for n in 1:Lτ, m in 1:Lτ
         block = Mω[n:Lτ:end, m:Lτ:end]

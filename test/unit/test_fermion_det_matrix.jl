@@ -32,7 +32,7 @@ end
     end
 end
 
-@testitem "mul! applies M†M and mul_MMt! applies MM†" tags=[:unit] setup=[HolsteinChain, DenseFermionDetMatrix, FermionDetMatrixSetup] begin
+@testitem "mul! applies MᵀM and mul_MMt! applies MMᵀ" tags=[:unit] setup=[HolsteinChain, DenseFermionDetMatrix, FermionDetMatrixSetup] begin
 
     for (fdm, M) in zip(fermion_det_matrices, dense_matrices)
         u = similar(v)
@@ -64,7 +64,7 @@ end
     end
 end
 
-@testitem "ldiv! applies the inverse of M†M" tags=[:unit] setup=[HolsteinChain, DenseFermionDetMatrix, FermionDetMatrixSetup] begin
+@testitem "ldiv! applies the inverse of MᵀM" tags=[:unit] setup=[HolsteinChain, DenseFermionDetMatrix, FermionDetMatrixSetup] begin
 
     for (fdm, M) in zip(fermion_det_matrices, dense_matrices)
         y = (M' * M) \ x

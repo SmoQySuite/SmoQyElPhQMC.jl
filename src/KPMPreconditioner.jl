@@ -329,7 +329,7 @@ function ldiv!(
             # if expansion order is greater than 1
             if order[n′] > 1
 
-                # evaluate (M̃ₙ†⋅M̃ₙ)⁻¹⋅vₙ = fₙ(B̄)⋅vₙ
+                # evaluate (M̃ₙᵀ⋅M̃ₙ)⁻¹⋅vₙ = fₙ(B̄)⋅vₙ
                 kpm_lmul!(B̄, coefs, vₙ, bounds, tmp)
             else
 
@@ -362,8 +362,8 @@ function ldiv!(
     (; v, v′, B̄, U, bounds, tmp, order) = Pkpm
     (; Lτ, N) = U
 
-    # evaluates y = B̄†⋅x
-    B̄adj! = (y, x) -> mul_B̄adj!(y, B̄, x)
+    # evaluates y = B̄ᵀ⋅x
+    B̄ᵀ! = (y, x) -> mul_B̄ᵀ!(y, B̄, x)
 
     # reshaped in case vectors as inputs
     u  = reshaped(u, Lτ, N)
@@ -394,14 +394,14 @@ function ldiv!(
                 coefs_conj = Pkpm.coefs[Lτ-n+1]
                 coefs = Pkpm.coefs[n]
 
-                # evaluate M̃ₙ⁻†⋅vₙ = gₙ(B̄)†⋅vₙ, a polynomial in B̄† with conjugated coefficients
-                kpm_lmul!(B̄adj!, coefs_conj, vₙ, bounds, tmp)
+                # evaluate M̃ₙ⁻ᵀ⋅vₙ = gₙ(B̄)ᵀ⋅vₙ, a polynomial in B̄ᵀ with conjugated coefficients
+                kpm_lmul!(B̄ᵀ!, coefs_conj, vₙ, bounds, tmp)
 
-                # evaluate M̃ₙ⁻¹⋅(M̃ₙ⁻†⋅vₙ) = (M̃ₙ†⋅M̃ₙ)⁻¹⋅vₙ, with M̃ₙ⁻¹ = gₙ(B̄)
+                # evaluate M̃ₙ⁻¹⋅(M̃ₙ⁻ᵀ⋅vₙ) = (M̃ₙᵀ⋅M̃ₙ)⁻¹⋅vₙ, with M̃ₙ⁻¹ = gₙ(B̄)
                 kpm_lmul!(B̄, coefs, vₙ, bounds, tmp)
             else
 
-                # apply single order expansion, (M̃ₙ†⋅M̃ₙ)⁻¹ ≈ |c₁|²
+                # apply single order expansion, (M̃ₙᵀ⋅M̃ₙ)⁻¹ ≈ |c₁|²
                 coefs = Pkpm.coefs[n]
                 @. vₙ = abs2(coefs[1]) * vₙ
             end
@@ -535,7 +535,7 @@ function calculate_bounds!(
     return ϵ_min, ϵ_max
 end
 
-# estimate bounds on the singular values of B̄ using Lanczos applied to B̄†⋅B̄
+# estimate bounds on the singular values of B̄ using Lanczos applied to B̄ᵀ⋅B̄
 function calculate_bounds!(
     Pkpm::AsymKPMPreconditioner,
     rng::AbstractRNG
@@ -546,15 +546,15 @@ function calculate_bounds!(
     v = @view tmp_lanczos[:,6]
     tmp = @view tmp_lanczos[:,1:5]
     randn!(rng, v)
-    f! = (x, y) -> mul_B̄adjB̄!(x, B̄, y)
+    f! = (x, y) -> mul_B̄ᵀB̄!(x, B̄, y)
     symtridiag = lanczos!(α_lanczos, β_lanczos, v, f!, tmp = tmp, rng = rng)
     ϵ_min, ϵ_max = sqrt(eigmin(symtridiag)), sqrt(eigmax(symtridiag))
 
     return ϵ_min, ϵ_max
 end
 
-# evaluate y = B̄†⋅x = exp(-Δτ⋅K)†⋅exp(-Δτ⋅V)⋅x
-function mul_B̄adj!(
+# evaluate y = B̄ᵀ⋅x = exp(-Δτ⋅K)ᵀ⋅exp(-Δτ⋅V)⋅x
+function mul_B̄ᵀ!(
     y::AbstractVector,
     B̄::AsymChkbrdPropagator,
     x::AbstractVector
@@ -563,14 +563,14 @@ function mul_B̄adj!(
     (; expmΔτV, expmΔτK) = B̄
     # y = exp(-Δτ⋅V)⋅x
     @. y = expmΔτV * x
-    # y = exp(-Δτ⋅K)†⋅exp(-Δτ⋅V)⋅x
+    # y = exp(-Δτ⋅K)ᵀ⋅exp(-Δτ⋅V)⋅x
     lmul!(adjoint(expmΔτK), y)
 
     return nothing
 end
 
-# evaluate y = B̄†⋅B̄⋅x
-function mul_B̄adjB̄!(
+# evaluate y = B̄ᵀ⋅B̄⋅x
+function mul_B̄ᵀB̄!(
     y::AbstractVector,
     B̄::AsymChkbrdPropagator,
     x::AbstractVector
@@ -581,9 +581,9 @@ function mul_B̄adjB̄!(
     mul!(y, expmΔτK, x)
     # y = exp(-2⋅Δτ⋅V)⋅exp(-Δτ⋅K)⋅x
     @. y = abs2(expmΔτV) * y
-    # y = exp(-Δτ⋅K)†⋅exp(-2⋅Δτ⋅V)⋅exp(-Δτ⋅K)⋅x
-    #   = [exp(-Δτ⋅V)⋅exp(-Δτ⋅K)]†⋅[exp(-Δτ⋅V)⋅exp(-Δτ⋅K)]⋅x
-    #   = B̄†⋅B̄⋅x
+    # y = exp(-Δτ⋅K)ᵀ⋅exp(-2⋅Δτ⋅V)⋅exp(-Δτ⋅K)⋅x
+    #   = [exp(-Δτ⋅V)⋅exp(-Δτ⋅K)]ᵀ⋅[exp(-Δτ⋅V)⋅exp(-Δτ⋅K)]⋅x
+    #   = B̄ᵀ⋅B̄⋅x
     lmul!(adjoint(expmΔτK), y)
 
     return nothing
@@ -707,7 +707,7 @@ function update_kpm_expansion_coefs!(
 end
 
 
-# fₙ(b) = 1/|1 - exp(-i⋅ϕ)⋅b|² for real b, the function of B̄ giving (M̃ₙ†⋅M̃ₙ)⁻¹
+# fₙ(b) = 1/|1 - exp(-i⋅ϕ)⋅b|² for real b, the function of B̄ giving (M̃ₙᵀ⋅M̃ₙ)⁻¹
 # for symmetric propagator matrices
 f_B̄_sym(b, ϕ) = inv(abs2(b) - 2*b*cos(ϕ) + 1)
 

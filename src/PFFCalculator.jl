@@ -94,7 +94,7 @@ function check_spin_symmetric_couplings(electron_phonon_parameters::ElectronPhon
     return nothing
 end
 
-# sample Φ = A†⋅R = Λ†⋅M†⋅R, where R is complex Gaussian, returning the fermionic action Sf = |R|²
+# sample Φ = Aᵀ⋅R = Λᵀ⋅Mᵀ⋅R, where R is complex Gaussian, returning the fermionic action Sf = |R|²
 function sample_pseudofermion_fields!(
     pff_calculator::PFFCalculator{E},
     electron_phonon_parameters::ElectronPhononParameters{T,E},
@@ -109,15 +109,15 @@ function sample_pseudofermion_fields!(
     randn!(rng, Φ)
     # Sf = |R|²
     Sf = real(dot(Φ,Φ))
-    # M†⋅R
+    # Mᵀ⋅R
     lmul_Mt!(fermion_det_matrix, Φ)
-    # Φ = Λ†⋅M†⋅R, where Λ† = Λᵀ as Λ is real
+    # Φ = Λᵀ⋅Mᵀ⋅R
     mul_Λᵀ!(Φ, Λ, Φ)
     
     return Sf
 end
 
-# calculate the fermionic action Sf = Φ†⋅Ψ, where Ψ = [A†⋅A]⁻¹⋅Φ = Λ⁻¹⋅[M†⋅M]⁻¹⋅Λ⁻†⋅Φ is left in pff_calculator.u
+# calculate the fermionic action Sf = Φᵀ⋅Ψ, where Ψ = [Aᵀ⋅A]⁻¹⋅Φ = Λ⁻¹⋅[Mᵀ⋅M]⁻¹⋅Λ⁻ᵀ⋅Φ is left in pff_calculator.u
 function calculate_fermionic_action!(
     pff_calculator::PFFCalculator{E},
     electron_phonon_parameters::ElectronPhononParameters{T,E},
@@ -133,9 +133,9 @@ function calculate_fermionic_action!(
 
     # update Λ
     update_Λ!(Λ, electron_phonon_parameters)
-    # Ψ = Λ⁻†⋅Φ
+    # Ψ = Λ⁻ᵀ⋅Φ
     ldiv_Λᵀ!(Ψ, Λ, Φ)
-    # Ψ = [M†⋅M]⁻¹⋅Λ⁻†⋅Φ
+    # Ψ = [Mᵀ⋅M]⁻¹⋅Λ⁻ᵀ⋅Φ
     # EXPENSIVE PART, AS REQUIRES CONJUGATE GRADIENT SOLVE!!!
     iters, ϵ = ldiv!(
         Ψ, fermion_det_matrix, Ψ,
@@ -144,9 +144,9 @@ function calculate_fermionic_action!(
         maxiter = maxiter,
         tol = tol
     )
-    # Ψ = Λ⁻¹⋅[M†⋅M]⁻¹⋅Λ⁻†⋅Φ = [A†⋅A]⁻¹⋅Φ
+    # Ψ = Λ⁻¹⋅[Mᵀ⋅M]⁻¹⋅Λ⁻ᵀ⋅Φ = [Aᵀ⋅A]⁻¹⋅Φ
     ldiv_Λ!(Ψ, Λ, Ψ)
-    # Sf = Φ†⋅Ψ = Φ†⋅[A†⋅A]⁻¹⋅Φ, which is real up to the conjugate gradient error
+    # Sf = Φᵀ⋅Ψ = Φᵀ⋅[Aᵀ⋅A]⁻¹⋅Φ, which is real up to the conjugate gradient error
     Sf = dot(Φ,Ψ)
     if sqrt(tol) < abs(imag(Sf)/real(Sf))
         @warn "Complex Fermionic Action Encountered." Sf tol sqrt(tol) abs(imag(Sf)/real(Sf))
@@ -156,7 +156,7 @@ function calculate_fermionic_action!(
     return Sf, iters, ϵ
 end
 
-# calculate the derivative of the fermionic action, ∂Sf/∂x = -2⋅Re([A⋅Ψ]†⋅[∂A/∂x]⋅Ψ), and add it to ∂Sf∂x,
+# calculate the derivative of the fermionic action, ∂Sf/∂x = -2⋅Re([A⋅Ψ]ᵀ⋅[∂A/∂x]⋅Ψ), and add it to ∂Sf∂x,
 # also returning the fermionic action Sf. As the pseudo-fermion fields represent both spin species, so does Sf.
 function calculate_derivative_fermionic_action!(
     ∂Sf∂x::AbstractMatrix{E},
@@ -172,10 +172,10 @@ function calculate_derivative_fermionic_action!(
     (; Λ, u, u′, u″) = pff_calculator
 
     # Note: A = M⋅Λ, so ∂A/∂x = [∂M/∂x]⋅Λ + M⋅[∂Λ/∂x]
-    # Rename vectors for convenience, with M†⋅A⋅Ψ overwriting Λ⋅Ψ once it is no longer needed
-    Ψ, ΛΨ, AΨ, MadjAΨ = u, u′, u″, u′
+    # Rename vectors for convenience, with Mᵀ⋅A⋅Ψ overwriting Λ⋅Ψ once it is no longer needed
+    Ψ, ΛΨ, AΨ, MᵀAΨ = u, u′, u″, u′
 
-    # Calculate Ψ = Λ⁻¹⋅[M†⋅M]⁻¹⋅Λ⁻†⋅Φ = [A†⋅A]⁻¹⋅Φ
+    # Calculate Ψ = Λ⁻¹⋅[Mᵀ⋅M]⁻¹⋅Λ⁻ᵀ⋅Φ = [Aᵀ⋅A]⁻¹⋅Φ
     Sf, iters, ϵ = calculate_fermionic_action!(
         pff_calculator,
         electron_phonon_parameters,
@@ -188,14 +188,14 @@ function calculate_derivative_fermionic_action!(
     mul_Λ!(ΛΨ, Λ, Ψ)
     # Calculate A⋅Ψ = M⋅Λ⋅Ψ
     mul_M!(AΨ, fermion_det_matrix, ΛΨ)
-    # Add -2⋅Re([A⋅Ψ]†⋅[∂M/∂x]⋅[Λ⋅Ψ]) to ∂Sf/∂x
+    # Add -2⋅Re([A⋅Ψ]ᵀ⋅[∂M/∂x]⋅[Λ⋅Ψ]) to ∂Sf/∂x
     mul_νRe∂M∂x!(∂Sf∂x, E(-2), AΨ, ΛΨ, fermion_det_matrix, electron_phonon_parameters)
 
-    # Calculate M†⋅A⋅Ψ = M†⋅M⋅Λ⋅Ψ
-    mul_Mt!(MadjAΨ, fermion_det_matrix, AΨ)
-    # Add -2⋅Re([M†⋅A⋅Ψ]†⋅[∂Λ/∂x]⋅Ψ) to ∂Sf/∂x, giving in total
-    # -2⋅Re([A⋅Ψ]†⋅[∂M/∂x]⋅[Λ⋅Ψ]) - 2⋅Re([A⋅Ψ]†⋅M⋅[∂Λ/∂x]⋅Ψ) = -2⋅Re([A⋅Ψ]†⋅[∂A/∂x]⋅Ψ)
-    mul_νRe∂Λ∂x!(∂Sf∂x, E(-2), MadjAΨ, Ψ, Λ, electron_phonon_parameters)
+    # Calculate Mᵀ⋅A⋅Ψ = Mᵀ⋅M⋅Λ⋅Ψ
+    mul_Mt!(MᵀAΨ, fermion_det_matrix, AΨ)
+    # Add -2⋅Re([Mᵀ⋅A⋅Ψ]ᵀ⋅[∂Λ/∂x]⋅Ψ) to ∂Sf/∂x, giving in total
+    # -2⋅Re([A⋅Ψ]ᵀ⋅[∂M/∂x]⋅[Λ⋅Ψ]) - 2⋅Re([A⋅Ψ]ᵀ⋅M⋅[∂Λ/∂x]⋅Ψ) = -2⋅Re([A⋅Ψ]ᵀ⋅[∂A/∂x]⋅Ψ)
+    mul_νRe∂Λ∂x!(∂Sf∂x, E(-2), MᵀAΨ, Ψ, Λ, electron_phonon_parameters)
 
     return Sf, iters, ϵ
 end

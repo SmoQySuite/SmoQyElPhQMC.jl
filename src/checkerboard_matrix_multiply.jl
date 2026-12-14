@@ -12,15 +12,15 @@
 #   Γ = B_{h₂} ⋯ B_{h₁},
 #
 # so B_{h₁} is applied to a vector first. Since each B_h is Hermitian, the adjoint
-# Γ† = B_{h₁} ⋯ B_{h₂} is applied by iterating over the hoppings in reverse order.
+# Γᵀ = B_{h₁} ⋯ B_{h₂} is applied by iterating over the hoppings in reverse order.
 # Because c² - |s|² = 1, the inverse B_h⁻¹ is given by replacing s → -s, so that
-# Γ⁻¹ = B_{h₁}⁻¹ ⋯ B_{h₂}⁻¹ and (Γ†)⁻¹ = B_{h₂}⁻¹ ⋯ B_{h₁}⁻¹.
+# Γ⁻¹ = B_{h₁}⁻¹ ⋯ B_{h₂}⁻¹ and (Γᵀ)⁻¹ = B_{h₂}⁻¹ ⋯ B_{h₁}⁻¹.
 #
 # Vectors are stored as Lτ×N arrays, or as vectors of length Lτ⋅N with the imaginary-time
 # index running fastest, where N is the number of orbitals. The same Γ (with time-dependent
 # hoppings) is applied independently on every imaginary-time slice.
 
-# evaluate v′ = Γ⋅v, or v′ = Γ†⋅v if adjoint = true
+# evaluate v′ = Γ⋅v, or v′ = Γᵀ⋅v if adjoint = true
 function checkerboard_mul!(
     v′::AbstractVecOrMat{T},
     v::AbstractVecOrMat{T},
@@ -44,7 +44,7 @@ function checkerboard_mul!(
 end
 
 
-# evaluate v = Γ⋅v in-place, or v = Γ†⋅v if adjoint = true
+# evaluate v = Γ⋅v in-place, or v = Γᵀ⋅v if adjoint = true
 function checkerboard_lmul!(
     v::AbstractVecOrMat{T},
     neighbor_table::Matrix{Int},
@@ -66,7 +66,7 @@ function checkerboard_lmul!(
     # check array sizes are consistent before using @inbounds
     check_checkerboard_sizes(u, neighbor_table, coshΔτt, sinhΔτt, interval)
 
-    # Γ† = B_{h₁} ⋯ B_{h₂}, so reverse the order the hoppings are applied in
+    # Γᵀ = B_{h₁} ⋯ B_{h₂}, so reverse the order the hoppings are applied in
     if adjoint
         interval = reverse(interval)
     end
@@ -97,7 +97,7 @@ function checkerboard_lmul!(
 end
 
 
-# evaluate v′ = Γ⁻¹⋅v, or v′ = (Γ†)⁻¹⋅v if adjoint = true
+# evaluate v′ = Γ⁻¹⋅v, or v′ = (Γᵀ)⁻¹⋅v if adjoint = true
 function checkerboard_ldiv!(
     v′::AbstractVecOrMat{T},
     v::AbstractVecOrMat{T},
@@ -120,7 +120,7 @@ function checkerboard_ldiv!(
     return nothing
 end
 
-# evaluate v = Γ⁻¹⋅v in-place, or v = (Γ†)⁻¹⋅v if adjoint = true
+# evaluate v = Γ⁻¹⋅v in-place, or v = (Γᵀ)⁻¹⋅v if adjoint = true
 function checkerboard_ldiv!(
     v::AbstractVecOrMat{T},
     neighbor_table::Matrix{Int},
