@@ -5,6 +5,9 @@ Manifest.toml
 docs/Manifest.toml
 test/Manifest.toml
 docs/build/
+# documentation pages generated from tutorials/ and examples/ by docs/make.jl
+docs/src/tutorials/
+docs/src/examples/
 literate_scripts/*/
 example_scripts/*/
 *.jld2

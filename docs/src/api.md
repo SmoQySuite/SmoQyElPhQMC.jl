@@ -9,9 +9,9 @@
 ```@docs
 FermionDetMatrix
 SymFermionDetMatrix
-SymFermionDetMatrix(::FermionPathIntegral{T, E})  where {T<:Number, E<:AbstractFloat}
+SymFermionDetMatrix(::FermionPathIntegral{H, T, U, E}) where {H<:Number, T<:Number, U<:Real, E<:AbstractFloat}
 AsymFermionDetMatrix
-AsymFermionDetMatrix(::FermionPathIntegral{T, E})  where {T<:Number, E<:AbstractFloat}
+AsymFermionDetMatrix(::FermionPathIntegral{H, T, U, E}) where {H<:Number, T<:Number, U<:Real, E<:AbstractFloat}
 ```
 
 ## Preconditioners
