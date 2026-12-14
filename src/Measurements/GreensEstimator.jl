@@ -151,23 +151,28 @@ function update_greens_estimator!(
     #     R[i] = randn(rng, E)
     # end
 
-    # update preconditioner
+    # update the preconditioner once, as M is the same for every random vector
     update_preconditioner!(preconditioner, fermion_det_matrix, rng)
+
+    # start each solve from x = 0, as the G⋅R from the previous update was for different
+    # random vectors and is a worse initial guess than zero
+    fill!(GR, 0)
 
     # iterate over random vectors
     avg_iters = 0.0
     for n in axes(R, 2)
         R′ = @view R[:, n]
         GR′ = @view GR[:, n]
-        # Calculate Mᵀ⋅R
+        # calculate M†⋅R
         mul_Mt!(MtR, fermion_det_matrix, R′)
-        # solve [Mᵀ⋅M]⁻¹⋅x = Mᵀ⋅R ==> x = M⁻¹⋅R = G⋅R
+        # solve [M†⋅M]⋅x = M†⋅R, so that x = M⁻¹⋅R = G⋅R, with the preconditioner already updated above
         iters, ϵ = ldiv!(
             GR′, fermion_det_matrix, MtR,
             preconditioner = preconditioner,
             rng = rng,
             maxiter = maxiter,
-            tol = tol
+            tol = tol,
+            update_preconditioner = false
         )
         avg_iters += iters
     end

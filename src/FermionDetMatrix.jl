@@ -249,7 +249,7 @@ function size(fermion_det_matrix::FermionDetMatrix, dim::Integer)
 end
 
 
-# evaluate v′ = [M†⋅M]⁻¹⋅v
+# evaluate v′ = [M†⋅M]⁻¹⋅v, first updating the preconditioner to reflect M if update_preconditioner is true
 function ldiv!(
     v′::AbstractVecOrMat{Complex{E}},
     fermion_det_matrix::FermionDetMatrix{T, E},
@@ -257,11 +257,14 @@ function ldiv!(
     preconditioner = I,
     rng::AbstractRNG = Random.default_rng(),
     maxiter::Int = fermion_det_matrix.cgs.maxiter,
-    tol::Real = fermion_det_matrix.cgs.tol
+    tol::Real = fermion_det_matrix.cgs.tol,
+    update_preconditioner::Bool = true
 ) where {T<:Number, E<:AbstractFloat}
 
     (; cgs) = fermion_det_matrix
-    update_preconditioner!(preconditioner, fermion_det_matrix, rng)
+    if update_preconditioner
+        update_preconditioner!(preconditioner, fermion_det_matrix, rng)
+    end
     iters, ϵ = cg_solve!(
         v′, fermion_det_matrix, v, cgs, preconditioner,
         maxiter = maxiter,
@@ -271,14 +274,15 @@ function ldiv!(
     return iters, ϵ
 end
 
-# evaluate v = [M†⋅M]⁻¹⋅v
+# evaluate v = [M†⋅M]⁻¹⋅v, first updating the preconditioner to reflect M if update_preconditioner is true
 function ldiv!(
     fermion_det_matrix::FermionDetMatrix{T, E},
     v::AbstractVecOrMat{Complex{E}};
     preconditioner = I,
     maxiter::Int = fermion_det_matrix.cgs.maxiter,
     tol::Real = fermion_det_matrix.cgs.tol,
-    rng::AbstractRNG = Random.default_rng()
+    rng::AbstractRNG = Random.default_rng(),
+    update_preconditioner::Bool = true
 ) where {T<:Number, E<:AbstractFloat}
 
     iters, ϵ = ldiv!(
@@ -286,7 +290,8 @@ function ldiv!(
         preconditioner = preconditioner,
         rng = rng,
         maxiter = maxiter,
-        tol = tol
+        tol = tol,
+        update_preconditioner = update_preconditioner
     )
 
     return iters, ϵ
