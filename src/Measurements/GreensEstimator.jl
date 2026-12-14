@@ -252,6 +252,31 @@ function measure_GΔ0!(
     return nothing
 end
 
+# measure the equal-time Green's function G(Δ,Δ) = (1/N) ∑ᵢ G(a,i+r,τ|b,i,τ) for all Δ = (r,τ), using the convention
+# G(τ|τ) = ⟨c⋅cᵀ⟩. As the estimate is averaged over imaginary time, it is the same for every τ, and is the τ = 0 value
+# of G(Δ,0).
+function measure_GΔΔ!(
+    correlation::AbstractArray{Complex{T}},
+    greens_estimator::GreensEstimator{T},
+    orbitals::NTuple{2, Int},
+) where {T<:AbstractFloat}
+
+    # add G(Δ,0) to the correlation, which leaves G(Δ,0) in the buffer CΔ0 with the layout (Lτ+1, L...)
+    measure_GΔ0!(correlation, greens_estimator, orbitals)
+    GΔ0 = greens_estimator.CΔ0
+
+    # replace G(r,τ|0) by its τ = 0 value G(r,0|0) for every τ > 0
+    Dp1 = ndims(correlation)
+    G00 = selectdim(GΔ0, 1, 1)
+    for l in 2:size(correlation, Dp1)
+        Cl = selectdim(correlation, Dp1, l)
+        Gl0 = selectdim(GΔ0, 1, l)
+        @. Cl += G00 - Gl0
+    end
+
+    return nothing
+end
+
 
 # measure G(Δ,0)⋅G(Δ,0) = (1/N) sum_i G(a,i+r+r₁,τ|b,i+r₂,0)⋅G(c,i+r+r₃,τ|d,i+r₄,0)
 #                       = (1/N) sum_i ⟨a(i+r+r₁,τ)⋅bᵀ(i+r₂,0)⟩⋅⟨c(i+r+r₃,τ)⋅dᵀ(i+r₄,0)⟩

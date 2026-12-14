@@ -5,16 +5,43 @@
         greens_estimator::GreensEstimator{E,D};
         # Keyword Arguments Start Here
         model_geometry::ModelGeometry{D,E},
-        fermion_path_integral::FermionPathIntegral{T,E},
+        fermion_path_integral::FermionPathIntegral{H,T},
         tight_binding_parameters::TightBindingParameters{T,E},
         electron_phonon_parameters::ElectronPhononParameters{T,E},
         preconditioner = I,
         rng::AbstractRNG = Random.default_rng(),
         tol::E = fermion_det_matrix.cgs.tol,
         maxiter::Int = fermion_det_matrix.cgs.maxiter
-    ) where {T<:Number, E<:AbstractFloat, D}
+    ) where {H<:Number, T<:Number, E<:AbstractFloat, D}
 
-Make all measurements.
+Make all the measurements initialized in `measurement_container` with SmoQyDQMC, and add them to it.
+The Green's function estimator is first updated to reflect the current fermion determinant matrix,
+drawing new random vectors. Then the global and local measurements, the standard and composite correlation
+measurements and the phonon Green's function measurements are made. Both spin species are assumed to have
+the same Green's function, so the spin-down measurements equal the spin-up ones.
+Returns the average number of conjugate gradient iterations per random vector used to update the
+Green's function estimator.
+
+# Arguments
+
+- `measurement_container::NamedTuple`: Measurement container initialized with SmoQyDQMC.
+- `fermion_det_matrix::FermionDetMatrix{T,E}`: Fermion determinant matrix.
+- `greens_estimator::GreensEstimator{E,D}`: Green's function estimator, which is updated.
+
+# Keyword Arguments
+
+- `model_geometry::ModelGeometry{D,E}`: Defines model geometry.
+- `fermion_path_integral::FermionPathIntegral{H,T}`: Fermion path integral.
+- `tight_binding_parameters::TightBindingParameters{T,E}`: Tight-binding parameters.
+- `electron_phonon_parameters::ElectronPhononParameters{T,E}`: Electron-phonon parameters.
+- `preconditioner = I`: Preconditioner used to solve linear system.
+- `rng = Random.default_rng()`: Random number generator.
+- `tol::E = fermion_det_matrix.cgs.tol`: Tolerance for linear solver.
+- `maxiter::Int = fermion_det_matrix.cgs.maxiter`: Maximum number of iterations for linear solver.
+
+# Throws
+
+- `ArgumentError` if a correlation measurement in `measurement_container` is not supported by SmoQyElPhQMC.
 """
 function make_measurements!(
     measurement_container::NamedTuple,
@@ -22,14 +49,14 @@ function make_measurements!(
     greens_estimator::GreensEstimator{E,D};
     # Keyword Arguments Start Here
     model_geometry::ModelGeometry{D,E},
-    fermion_path_integral::FermionPathIntegral{T,E},
+    fermion_path_integral::FermionPathIntegral{H,T},
     tight_binding_parameters::TightBindingParameters{T,E},
     electron_phonon_parameters::ElectronPhononParameters{T,E},
     preconditioner = I,
     rng::AbstractRNG = Random.default_rng(),
     tol::E = fermion_det_matrix.cgs.tol,
     maxiter::Int = fermion_det_matrix.cgs.maxiter
-) where {T<:Number, E<:AbstractFloat, D}
+) where {H<:Number, T<:Number, E<:AbstractFloat, D}
 
     # initialize the Green's function estimator to reflect the current
     # fermion determinant matrix
@@ -123,9 +150,9 @@ function make_local_measurements!(
     model_geometry::ModelGeometry{D,E,N},
     tight_binding_parameters::TightBindingParameters{T,E},
     electron_phonon_parameters::ElectronPhononParameters{T,E},
-    fermion_path_integral::FermionPathIntegral{T,E},
+    fermion_path_integral::FermionPathIntegral{H,T},
     greens_estimator::GreensEstimator{E},
-) where {E<:AbstractFloat, T<:Number, D, N}
+) where {E<:AbstractFloat, H<:Number, T<:Number, D, N}
 
     # number of orbitals per unit cell
     unit_cell = model_geometry.unit_cell::UnitCell{D,E,N}
@@ -166,8 +193,8 @@ function make_correlation_measurements!(
     greens_estimator::GreensEstimator{E},
     model_geometry::ModelGeometry{D,E},
     tight_binding_parameters::TightBindingParameters{T,E},
-    fermion_path_integral::FermionPathIntegral{T,E}
-) where {D, E<:AbstractFloat, T<:Number}
+    fermion_path_integral::FermionPathIntegral{H,T}
+) where {D, E<:AbstractFloat, H<:Number, T<:Number}
 
     
     bonds = model_geometry.bonds::Vector{Bond{D}}
@@ -181,7 +208,7 @@ function make_correlation_measurements!(
     # get correlation containers
     (; time_displaced_correlations, equaltime_correlations) = measurement_container
 
-    # get temporarary correlation container
+    # get temporary correlation container
     tmp = greens_estimator.tmp
 
     # get all correlation measurements
@@ -192,17 +219,28 @@ function make_correlation_measurements!(
     # iterate over all correlation function measurements
     for correlation in measurements
 
-        # get the relevant id pairs for current correlation measurement
+        # get the ID pairs of this correlation measurement
         id_pairs = get_correlation_id_pairs(equaltime_correlations, time_displaced_correlations, correlation)
 
         if (correlation == "greens") || (correlation == "greens_up") || (correlation == "greens_dn")
 
             for i in eachindex(id_pairs)
                 fill!(tmp, 0)
-                id_pair = id_pairs[i]
-                measure_GΔ0!(tmp, greens_estimator, id_pair)
+                # G(a,i+r,τ|b,i,0) for the orbital a = pair[2] at τ and b = pair[1] at time zero
+                b, a = id_pairs[i]
+                measure_GΔ0!(tmp, greens_estimator, (a, b))
                 copyto_correlation_container!(equaltime_correlations, time_displaced_correlations, correlation, tmp, i)
-            end 
+            end
+
+        elseif (correlation == "greens_tautau") || (correlation == "greens_tautau_up") || (correlation == "greens_tautau_dn")
+
+            for i in eachindex(id_pairs)
+                fill!(tmp, 0)
+                # G(a,i+r,τ|b,i,τ) for the orbital a = pair[2] and b = pair[1]
+                b, a = id_pairs[i]
+                measure_GΔΔ!(tmp, greens_estimator, (a, b))
+                copyto_correlation_container!(equaltime_correlations, time_displaced_correlations, correlation, tmp, i)
+            end
 
         elseif (correlation == "density_upup") || (correlation == "density_dndn")
 
@@ -389,6 +427,11 @@ function make_correlation_measurements!(
                 )
                 copyto_correlation_container!(equaltime_correlations, time_displaced_correlations, correlation, tmp, i)
             end
+
+        # the phonon Green's function is measured by make_phonon_greens_measurements!
+        elseif correlation != "phonon_greens"
+
+            throw(ArgumentError(unsupported_correlation_message(correlation)))
         end
     end
 
@@ -402,8 +445,8 @@ function make_composite_correlation_measurements!(
     greens_estimator::GreensEstimator{E},
     model_geometry::ModelGeometry{D,E},
     tight_binding_parameters::TightBindingParameters{T,E},
-    fermion_path_integral::FermionPathIntegral{T,E}
-) where {D, E<:AbstractFloat, T<:Number}
+    fermion_path_integral::FermionPathIntegral{H,T}
+) where {D, E<:AbstractFloat, H<:Number, T<:Number}
 
     (; unit_cell, lattice, bonds) = model_geometry
 
@@ -416,7 +459,7 @@ function make_composite_correlation_measurements!(
     # get correlation containers
     (; time_displaced_composite_correlations, equaltime_composite_correlations, pfft!) = measurement_container
 
-    # get temporarary correlation container
+    # get temporary correlation container
     tmp = greens_estimator.tmp
 
     # get all correlation measurements
@@ -453,8 +496,9 @@ function make_composite_correlation_measurements!(
 
             for index in eachindex(id_pairs)
                 fill!(tmp, 0)
-                id_pair = id_pairs[index]
-                measure_GΔ0!(tmp, greens_estimator, (id_pair[2], id_pair[1]))
+                # G(a,i+r,τ|b,i,0) for the orbital a = pair[2] at τ and b = pair[1] at time zero
+                b, a = id_pairs[index]
+                measure_GΔ0!(tmp, greens_estimator, (a, b))
                 @. tmp *= coefficients[index]
                 copyto_composite_correlation_container!(
                     equaltime_composite_correlations,
@@ -463,7 +507,24 @@ function make_composite_correlation_measurements!(
                     unit_cell, lattice,
                     index, pfft!
                 )
-            end 
+            end
+
+        elseif (correlation == "greens_tautau") || (correlation == "greens_tautau_up") || (correlation == "greens_tautau_dn")
+
+            for index in eachindex(id_pairs)
+                fill!(tmp, 0)
+                # G(a,i+r,τ|b,i,τ) for the orbital a = pair[2] and b = pair[1]
+                b, a = id_pairs[index]
+                measure_GΔΔ!(tmp, greens_estimator, (a, b))
+                @. tmp *= coefficients[index]
+                copyto_composite_correlation_container!(
+                    equaltime_composite_correlations,
+                    time_displaced_composite_correlations,
+                    measurement, tmp,
+                    unit_cell, lattice,
+                    index, pfft!
+                )
+            end
 
         elseif (correlation == "density_upup") || (correlation == "density_dndn")
 
@@ -712,10 +773,22 @@ function make_composite_correlation_measurements!(
                     index, pfft!
                 )
             end
+
+        # the phonon Green's function is measured by make_phonon_greens_measurements!
+        elseif correlation != "phonon_greens"
+
+            throw(ArgumentError(unsupported_correlation_message(correlation, measurement)))
         end
     end
 
     return nothing
+end
+
+# message of the error thrown for a correlation measurement that SmoQyElPhQMC does not support, which may have been
+# added to SmoQyDQMC after this version of SmoQyElPhQMC
+function unsupported_correlation_message(correlation::String, measurement::Union{String,Nothing} = nothing)
+    composite = isnothing(measurement) ? "" : "of the composite correlation measurement \"$measurement\" "
+    return "SmoQyElPhQMC does not support the correlation measurement \"$correlation\" $(composite)that SmoQyDQMC defines."
 end
 
 
@@ -759,11 +832,11 @@ function make_phonon_greens_measurements!(
         end
     end
 
-    # iterate over composite equal-time correlations
+    # iterate over composite time-displaced correlations
     for name in keys(time_displaced_composite_correlations)
         # check if composite phonon green's function measurement
         if time_displaced_composite_correlations[name].correlation == "phonon_greens"
-            # measure equal-time composite phonon green's function
+            # measure time-displaced composite phonon green's function
             SmoQyDQMC.measure_time_displaced_composite_phonon_greens!(
                 time_displaced_composite_correlations[name], electron_phonon_parameters, model_geometry, 1.0, a, a′, a″, pfft!
             )
@@ -868,7 +941,7 @@ function copyto_correlation_container!(
 end
 
 # record the composite correlation measurement stored in tmp to appropriate containers,
-# including calculating the fourier transform to get the correspond structure factor
+# including calculating the fourier transform to get the corresponding structure factor
 function copyto_composite_correlation_container!(
     equaltime_composite_correlations::Dict{String, CompositeCorrelationContainer{D,D,T}},
     time_displaced_composite_correlations::Dict{String, CompositeCorrelationContainer{D,Dp1,T}},

@@ -9,9 +9,9 @@
     using LinearAlgebra
     using Random
 
-    # model geometry, fermion path integral and tight-binding parameters for a tight-binding model with disordered
-    # on-site energies and hoppings, so that it has no translation symmetry, on a 3×2 lattice with one or two
-    # orbitals per unit cell
+    # model geometry, fermion path integral, tight-binding parameters and tight-binding model for a tight-binding model
+    # with disordered on-site energies and hoppings, so that it has no translation symmetry, on a 3×2 lattice with one
+    # or two orbitals per unit cell
     function build_greens_path_integral(; norbitals::Int, complex_hoppings::Bool)
 
         rng = Xoshiro(7)
@@ -45,7 +45,7 @@
             tight_binding_parameters = tight_binding_parameters, β = 0.4, Δτ = 0.1
         )
 
-        return model_geometry, fermion_path_integral, tight_binding_parameters
+        return model_geometry, fermion_path_integral, tight_binding_parameters, tight_binding_model
     end
 
     # fermion determinant matrix for the model of build_greens_path_integral
