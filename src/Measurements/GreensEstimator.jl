@@ -442,25 +442,43 @@ function measure_GΔΔ_G00!(
     # get number of pairs of random vectors
     Npairs = binomial(Nrv, 2)
 
-    # iterate over all pairs of random vectors
-    for n in 1:(Nrv-1)
-        for m in (n+1):Nrv
+    # Estimate G(Δ,Δ)⋅G(0,0) ≈ (1/Npairs)⋅∑_{n<m} pₙ⋆qₘ, where pₙ = tΔ⋅GR_a_r1⋅Rt_b_r2 for random vector n
+    # and qₘ = t0⋅GR_c_r3⋅Rt_d_r4 for random vector m. As the factor at Δ depends only on n and the factor
+    # at 0 only on m, the sum over pairs is evaluated with a running sum of transforms,
+    #   ∑_{n<m} pₙ⋆qₘ = ifft(∑ₘ [∑_{n<m} fft(pₙ)]⋅ifft(qₘ)),
+    # which needs 2⋅Nrv-1 FFTs rather than 3 for each of the Nrv⋅(Nrv-1)/2 pairs. The second halves of the
+    # A and B buffers, which the FFT plans do not use, hold the running sum and the accumulated product.
+    p̂_sum = reshape(view(greens_estimator.A, (N*Lτ+1):(2*N*Lτ)), Lτ, L...)
+    p̂q̌_sum = reshape(view(greens_estimator.B, (N*Lτ+1):(2*N*Lτ)), Lτ, L...)
+    fill!(p̂_sum, 0)
+    fill!(p̂q̌_sum, 0)
 
-            # get views for appropriate random vectors
-            GR_a_r1_n = selectdim(GR_a_r1, ndims(GR_a_r1), n)
-            Rt_b_r2_n = selectdim(Rt_b_r2, ndims(Rt_b_r2), n)
+    # iterate over random vectors
+    for m in 1:Nrv
+
+        # accumulate ∑_{n<m} fft(pₙ)⋅ifft(qₘ), for which there is no n < m when m = 1
+        if m > 1
             GR_c_r3_m = selectdim(GR_c_r3, ndims(GR_c_r3), m)
             Rt_d_r4_m = selectdim(Rt_d_r4, ndims(Rt_d_r4), m)
-    
-            # estimate G(Δ,Δ)⋅G(0,0) ≈ (GR_a_r1 ⊙ Rt_b_r2) ⋆ (GR_c_r3 ⊙ Rt_d_r4)
-            _measure_CΔ0!(
-                GΔΔ_G00, Gl, Gr,
-                GR_a_r1_n, Rt_b_r2_n, GR_c_r3_m, Rt_d_r4_m,
-                cfft!, cifft!,
-                tΔ, t0, conj_tΔ, conj_t0
-            )
+            _weighted_product!(Gr, GR_c_r3_m, Rt_d_r4_m, t0, conj_t0)
+            mul!(Gr, cifft!, Gr)
+            @. p̂q̌_sum += p̂_sum * Gr
+        end
+
+        # add fft(pₘ) to the running sum, which is not needed again when m = Nrv
+        if m < Nrv
+            GR_a_r1_m = selectdim(GR_a_r1, ndims(GR_a_r1), m)
+            Rt_b_r2_m = selectdim(Rt_b_r2, ndims(Rt_b_r2), m)
+            _weighted_product!(Gl, GR_a_r1_m, Rt_b_r2_m, tΔ, conj_tΔ)
+            mul!(Gl, cfft!, Gl)
+            @. p̂_sum += Gl
         end
     end
+
+    # inverse transform to get ∑_{n<m} pₙ⋆qₘ, and record it for τ ∈ [0,β]
+    copyto!(Gl, p̂q̌_sum)
+    mul!(Gl, cifft!, Gl)
+    _add_periodic_in_τ!(GΔΔ_G00, Gl)
 
     # normalize
     @. GΔΔ_G00 /= Npairs
@@ -627,30 +645,30 @@ function _measure_CΔ0!(
     conj_t0::Bool = false
 ) where {Dp1, T<:AbstractFloat, E<:Number}
 
-    if isnothing(tΔ)
-        # calculate A[Δ]⋅B[Δ]
-        @. AΔBΔ = AΔ * BΔ
-    elseif conj_tΔ
-        # calculate tᵀ[Δ]⋅A[Δ]⋅B[Δ]
-        @. AΔBΔ = conj(tΔ) * AΔ * BΔ
-    else
-        # calculate t[Δ]⋅A[Δ]⋅B[Δ]
-        @. AΔBΔ = tΔ * AΔ * BΔ
-    end
-
-    if isnothing(t0)
-        # calculate C[0]⋅D[0]
-        @. C0D0 = C0 * D0
-    elseif conj_t0
-        # calculate tᵀ[0]⋅C[0]⋅D[0]
-        @. C0D0 = conj(t0) * C0 * D0
-    else
-        # calculate t[0]⋅C[0]⋅D[0]
-        @. C0D0 = t0 * C0 * D0
-    end
+    # calculate tΔ⋅A[Δ]⋅B[Δ] and t0⋅C[0]⋅D[0]
+    _weighted_product!(AΔBΔ, AΔ, BΔ, tΔ, conj_tΔ)
+    _weighted_product!(C0D0, C0, D0, t0, conj_t0)
 
     # estimate C[Δ] = ⟨A[Δ]⋅B[Δ]⋅C[0]⋅D[0]⟩
     _translational_average!(CΔ0, AΔBΔ, C0D0, pfft!, pifft!)
+
+    return nothing
+end
+
+
+# calculate out = t⋅X⋅Y, with t conjugated if conj_t is true, or out = X⋅Y if t is nothing
+function _weighted_product!(
+    out::AbstractArray, X::AbstractArray, Y::AbstractArray,
+    t::Union{Nothing,AbstractArray}, conj_t::Bool
+)
+
+    if isnothing(t)
+        @. out = X * Y
+    elseif conj_t
+        @. out = conj(t) * X * Y
+    else
+        @. out = t * X * Y
+    end
 
     return nothing
 end
@@ -686,8 +704,6 @@ function _translational_average!(
     pifft!::AbstractFFTs.Plan
 ) where {D, T<:AbstractFloat}
 
-    Lτ = size(S, 1) - 1
-    
     # FFT transforms
     mul!(a, pfft!, a)
     mul!(b, pifft!, b)
@@ -698,12 +714,27 @@ function _translational_average!(
     # Inverse FFT
     mul!(a, pifft!, a)
     
-    # Record the result for τ ∈ [0,β-Δτ]
+    # Record the result for τ ∈ [0,β]
+    _add_periodic_in_τ!(S, a)
+
+    return nothing
+end
+
+
+# add a[τ] to S[τ] for τ ∈ [0,β-Δτ], and a[0] to S[β], as S[β] = S[0] for a function periodic in τ
+function _add_periodic_in_τ!(
+    S::AbstractArray{T, D},
+    a::AbstractArray{T, D}
+) where {D, T<:Number}
+
+    Lτ = size(S, 1) - 1
+
+    # record the result for τ ∈ [0,β-Δτ]
     S′ = selectdim(S, 1, 1:Lτ)
     a′ = selectdim(a, 1, 1:Lτ)
     @. S′ += a′
-    
-    # Deal with τ = β boundary condition where S[β] = S[0]
+
+    # deal with τ = β boundary condition where S[β] = S[0]
     S″ = selectdim(S, 1, Lτ+1)
     a″ = selectdim(a, 1, 1)
     @. S″ += a″
