@@ -311,19 +311,19 @@ function make_correlation_measurements!(
                 # get the bond IDs associated with the hopping IDs
                 bond_id_0 = bond_ids[hopping_id_0]
                 bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                b″ = bonds[bond_id_0]
-                b′ = bonds[bond_id_1]
-                # get the effective hopping amptlitudes for each of the two hopping ID's in question
-                t0 = reshape(view(t, hopping_slices[hopping_id_0], :), (L...,Lτ))
-                t1 = reshape(view(t, hopping_slices[hopping_id_1], :), (L...,Lτ))
-                # reshape hopping into approxpropriate shape
-                t″ = PermutedDimsArray(t0, (D+1, 1:D...))
-                t′ = PermutedDimsArray(t1, (D+1, 1:D...))
+                # bonds of the current operators at time zero and at τ
+                b0 = bonds[bond_id_0]
+                bτ = bonds[bond_id_1]
+                # get the effective hopping amplitudes for each of the two hopping ID's in question
+                t0_cells = reshape(view(t, hopping_slices[hopping_id_0], :), (L...,Lτ))
+                tτ_cells = reshape(view(t, hopping_slices[hopping_id_1], :), (L...,Lτ))
+                # reshape hopping into appropriate shape
+                t0 = PermutedDimsArray(t0_cells, (D+1, 1:D...))
+                tτ = PermutedDimsArray(tτ_cells, (D+1, 1:D...))
                 # measure current correlation
                 measure_current_correlation!(
                     tmp, greens_estimator,
-                    b′, b″, t′, t″, +1, +1
+                    bτ, b0, tτ, t0, +1, +1
                 )
                 copyto_correlation_container!(equaltime_correlations, time_displaced_correlations, correlation, tmp, i)
             end
@@ -342,19 +342,19 @@ function make_correlation_measurements!(
                 # get the bond IDs associated with the hopping IDs
                 bond_id_0 = bond_ids[hopping_id_0]
                 bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                b″ = bonds[bond_id_0]
-                b′ = bonds[bond_id_1]
-                # get the effective hopping amptlitudes for each of the two hopping ID's in question
-                t0 = reshape(view(t, hopping_slices[hopping_id_0], :), (L...,Lτ))
-                t1 = reshape(view(t, hopping_slices[hopping_id_1], :), (L...,Lτ))
-                # reshape hopping into approxpropriate shape
-                t″ = PermutedDimsArray(t0, (D+1, 1:D...))
-                t′ = PermutedDimsArray(t1, (D+1, 1:D...))
+                # bonds of the current operators at time zero and at τ
+                b0 = bonds[bond_id_0]
+                bτ = bonds[bond_id_1]
+                # get the effective hopping amplitudes for each of the two hopping ID's in question
+                t0_cells = reshape(view(t, hopping_slices[hopping_id_0], :), (L...,Lτ))
+                tτ_cells = reshape(view(t, hopping_slices[hopping_id_1], :), (L...,Lτ))
+                # reshape hopping into appropriate shape
+                t0 = PermutedDimsArray(t0_cells, (D+1, 1:D...))
+                tτ = PermutedDimsArray(tτ_cells, (D+1, 1:D...))
                 # measure current correlation
                 measure_current_correlation!(
                     tmp, greens_estimator,
-                    b′, b″, t′, t″, +1, -1
+                    bτ, b0, tτ, t0, +1, -1
                 )
                 copyto_correlation_container!(equaltime_correlations, time_displaced_correlations, correlation, tmp, i)
             end
@@ -373,19 +373,19 @@ function make_correlation_measurements!(
                 # get the bond IDs associated with the hopping IDs
                 bond_id_0 = bond_ids[hopping_id_0]
                 bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                b″ = bonds[bond_id_0]
-                b′ = bonds[bond_id_1]
-                # get the effective hopping amptlitudes for each of the two hopping ID's in question
-                t0 = reshape(view(t, hopping_slices[hopping_id_0], :), (L...,Lτ))
-                t1 = reshape(view(t, hopping_slices[hopping_id_1], :), (L...,Lτ))
-                # reshape hopping into approxpropriate shape
-                t″ = PermutedDimsArray(t0, (D+1, 1:D...))
-                t′ = PermutedDimsArray(t1, (D+1, 1:D...))
+                # bonds of the current operators at time zero and at τ
+                b0 = bonds[bond_id_0]
+                bτ = bonds[bond_id_1]
+                # get the effective hopping amplitudes for each of the two hopping ID's in question
+                t0_cells = reshape(view(t, hopping_slices[hopping_id_0], :), (L...,Lτ))
+                tτ_cells = reshape(view(t, hopping_slices[hopping_id_1], :), (L...,Lτ))
+                # reshape hopping into appropriate shape
+                t0 = PermutedDimsArray(t0_cells, (D+1, 1:D...))
+                tτ = PermutedDimsArray(tτ_cells, (D+1, 1:D...))
                 # measure current correlation
                 measure_current_correlation!(
                     tmp, greens_estimator,
-                    b′, b″, t′, t″
+                    bτ, b0, tτ, t0
                 )
                 copyto_correlation_container!(equaltime_correlations, time_displaced_correlations, correlation, tmp, i)
             end
@@ -618,19 +618,19 @@ function make_composite_correlation_measurements!(
                 # get bond IDs corresponding to hopping IDs
                 bond_id_j = bond_ids[hopping_id_j]
                 bond_id_i = bond_ids[hopping_id_i]
-                # get corresponding bond definitions
-                b″ = bonds[bond_id_j]
-                b′ = bonds[bond_id_i]
+                # bonds of the current operators at time zero and at τ
+                b0 = bonds[bond_id_j]
+                bτ = bonds[bond_id_i]
                 # get hopping amplitudes associated with hopping IDs
-                tj = reshape(view(t, hopping_slices[hopping_id_j], :), (L...,Lτ))
-                ti = reshape(view(t, hopping_slices[hopping_id_i], :), (L...,Lτ))
+                t0_cells = reshape(view(t, hopping_slices[hopping_id_j], :), (L...,Lτ))
+                tτ_cells = reshape(view(t, hopping_slices[hopping_id_i], :), (L...,Lτ))
                 # reshape array containing hopping amplitudes
-                t″ = PermutedDimsArray(tj, (D+1, 1:D...))
-                t′ = PermutedDimsArray(ti, (D+1, 1:D...))
+                t0 = PermutedDimsArray(t0_cells, (D+1, 1:D...))
+                tτ = PermutedDimsArray(tτ_cells, (D+1, 1:D...))
                 coef = coefficients[index]
                 measure_current_correlation!(
                     tmp, greens_estimator,
-                    b′, b″, t′, t″, +1, +1, coef
+                    bτ, b0, tτ, t0, +1, +1, coef
                 )
                 copyto_composite_correlation_container!(
                     equaltime_composite_correlations,
@@ -654,19 +654,19 @@ function make_composite_correlation_measurements!(
                 # get bond IDs corresponding to hopping IDs
                 bond_id_j = bond_ids[hopping_id_j]
                 bond_id_i = bond_ids[hopping_id_i]
-                # get corresponding bond definitions
-                b″ = bonds[bond_id_j]
-                b′ = bonds[bond_id_i]
+                # bonds of the current operators at time zero and at τ
+                b0 = bonds[bond_id_j]
+                bτ = bonds[bond_id_i]
                 # get hopping amplitudes associated with hopping IDs
-                tj = reshape(view(t, hopping_slices[hopping_id_j], :), (L...,Lτ))
-                ti = reshape(view(t, hopping_slices[hopping_id_i], :), (L...,Lτ))
+                t0_cells = reshape(view(t, hopping_slices[hopping_id_j], :), (L...,Lτ))
+                tτ_cells = reshape(view(t, hopping_slices[hopping_id_i], :), (L...,Lτ))
                 # reshape array containing hopping amplitudes
-                t″ = PermutedDimsArray(tj, (D+1, 1:D...))
-                t′ = PermutedDimsArray(ti, (D+1, 1:D...))
+                t0 = PermutedDimsArray(t0_cells, (D+1, 1:D...))
+                tτ = PermutedDimsArray(tτ_cells, (D+1, 1:D...))
                 coef = coefficients[index]
                 measure_current_correlation!(
                     tmp, greens_estimator,
-                    b′, b″, t′, t″, +1, -1, coef
+                    bτ, b0, tτ, t0, +1, -1, coef
                 )
                 copyto_composite_correlation_container!(
                     equaltime_composite_correlations,
@@ -690,19 +690,19 @@ function make_composite_correlation_measurements!(
                 # get bond IDs corresponding to hopping IDs
                 bond_id_j = bond_ids[hopping_id_j]
                 bond_id_i = bond_ids[hopping_id_i]
-                # get corresponding bond definitions
-                b″ = bonds[bond_id_j]
-                b′ = bonds[bond_id_i]
+                # bonds of the current operators at time zero and at τ
+                b0 = bonds[bond_id_j]
+                bτ = bonds[bond_id_i]
                 # get hopping amplitudes associated with hopping IDs
-                tj = reshape(view(t, hopping_slices[hopping_id_j], :), (L...,Lτ))
-                ti = reshape(view(t, hopping_slices[hopping_id_i], :), (L...,Lτ))
+                t0_cells = reshape(view(t, hopping_slices[hopping_id_j], :), (L...,Lτ))
+                tτ_cells = reshape(view(t, hopping_slices[hopping_id_i], :), (L...,Lτ))
                 # reshape array containing hopping amplitudes
-                t″ = PermutedDimsArray(tj, (D+1, 1:D...))
-                t′ = PermutedDimsArray(ti, (D+1, 1:D...))
+                t0 = PermutedDimsArray(t0_cells, (D+1, 1:D...))
+                tτ = PermutedDimsArray(tτ_cells, (D+1, 1:D...))
                 coef = coefficients[index]
                 measure_current_correlation!(
                     tmp, greens_estimator,
-                    b′, b″, t′, t″, coef
+                    bτ, b0, tτ, t0, coef
                 )
                 copyto_composite_correlation_container!(
                     equaltime_composite_correlations,
