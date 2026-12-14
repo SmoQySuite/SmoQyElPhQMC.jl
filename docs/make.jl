@@ -15,7 +15,7 @@ example_scripts_path = joinpath(scripts_path, "examples")
 tutorial_scripts_path = joinpath(scripts_path, "tutorials")
 mkpath.([example_scripts_path, tutorial_scripts_path])
 
-# generates script and notebook versions of tutorials based on literate example
+# generate the Markdown page and the Julia script of each Literate source file
 function build_examples(example_sources, destdir)
     assetsdir = joinpath(fill("..", length(splitpath(destdir)))..., "assets")
 
@@ -29,7 +29,7 @@ function build_examples(example_sources, destdir)
         # Extract "example" from "path/example.jl"
         name = splitext(basename(source))[1]
         
-        # Preprocess each example by adding a notebook download link at the top. The
+        # Preprocess each example by adding a script download link at the top. The
         # relative path is hardcoded according to the layout of `gh-pages` branch,
         # which is set up by `Documenter.deploydocs`.
         function preprocess(str)
@@ -101,13 +101,13 @@ makedocs(;
         canonical="https://SmoQySuite.github.io/SmoQyElPhQMC.jl/stable",
         edit_link="main",
         assets=String[],
-        size_threshold_warn = 1000*1024, # 200KB -- library.html gets quite large
-        size_threshold      = 2000*2024, # 300KB
+        size_threshold_warn = 1000*1024, # 1000 KiB -- library.html gets quite large
+        size_threshold      = 2000*1024, # 2000 KiB
     ),
     pages=[
         "Home" => "index.md",
         "API" => "api.md",
-        "Tip & Tricks" => "tips_and_tricks.md",
+        "Tips & Tricks" => "tips_and_tricks.md",
         "Tutorials" => tutorial_mds,
         "Examples" => example_mds,
     ],

@@ -9,7 +9,7 @@ Documentation for [SmoQyElPhQMC](https://github.com/SmoQySuite/SmoQyElPhQMC.jl).
 The SmoQyElPhQMC package is part of [SmoQySuite](https://github.com/SmoQySuite), and is a package that extends the
 functionality of the [SmoQyDQMC](https://github.com/SmoQySuite/SmoQyDQMC.jl) package. Specifically, it allows for near
 linear scaling quantum Monte Carlo simulations of spin-symmetric electron-phonon models, absent any Hubbard interactions.
-This package implements a modified version of the algorithm introduced in this article:
+This package implements a modified version of the algorithm introduced in Ref. [PhysRevE.105.065302](@cite):
 
 ```bibtex
 @article{PhysRevE.105.065302,
@@ -49,4 +49,9 @@ The development of this package was supported by the National Science Foundation
 
 ## Contact Us
 
-For question and comments regarding this package, please email either Dr. Benjamin Cohen-Stead at [bcohenst@utk.edu](mailto:bcohenst@utk.edu) or Professor Steven Johnston at [sjohn145@utk.edu](mailto:sjohn145@utk.edu).
+For questions and comments regarding this package, please email either Dr. Benjamin Cohen-Stead at [bcohenst@utk.edu](mailto:bcohenst@utk.edu) or Professor Steven Johnston at [sjohn145@utk.edu](mailto:sjohn145@utk.edu).
+
+## References
+
+```@bibliography
+```

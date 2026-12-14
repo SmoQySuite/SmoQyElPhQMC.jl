@@ -460,7 +460,7 @@ function run_simulation(
     )
 
 # ## Thermalize system
-# Here we need to add a call to the [`SmoQyDQMC.update_chemical_potential!`](@extref) function
+# Here we need to add a call to the [`update_chemical_potential!`](@ref) function
 # after completing the updates but before the checkpoint file is written.
 # And again, we need to make sure to include the `chemical_potential_tuner` in the checkpoint file.
 
@@ -541,7 +541,7 @@ function run_simulation(
     end
 
 # ## Make measurements
-# Here we need to add a call to the [`SmoQyDQMC.update_chemical_potential!`](@extref) function
+# Here we need to add a call to the [`update_chemical_potential!`](@ref) function
 # after making and writing measurements but before the checkpoint file is written.
 # As [`make_measurements!`](@ref) has just updated the `greens_estimator` for the current configuration,
 # we pass `update_greens_estimator = false` so that this estimate is reused instead of repeating the linear solves.

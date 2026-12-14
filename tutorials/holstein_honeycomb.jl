@@ -495,7 +495,7 @@ function run_simulation(;
     ## Initialize pseudofermion field calculator.
     pff_calculator = PFFCalculator(electron_phonon_parameters, fermion_det_matrix)
 
-# Evaluating the fermionic action ``S(F,x)``, and its partial derivatives with respect to the phonon fields, requires solving linear system of the form
+# Evaluating the fermionic action ``S_F(x,\Phi)``, and its partial derivatives with respect to the phonon fields, requires solving linear systems of the form
 # ```math
 # \left[ M^\dagger(x) M^{\phantom\dagger}(x) \right] v = b,
 # ```
@@ -515,7 +515,7 @@ function run_simulation(;
 # ## [Setup EFA-PFF-HMC Updates](@id holstein_square_efa-hmc_updates)
 # Before we begin the simulation, we also want to initialize an instance of the [`EFAPFFHMCUpdater`](@ref) type,
 # which will be used to perform hybrid Monte Carlo (HMC) updates to the phonon fields that use
-# exact fourier acceleration (EFA) to further reduce autocorrelation times.
+# exact Fourier acceleration (EFA) to further reduce autocorrelation times.
 
 # The two main parameters that need to be specified are the time-step size ``\Delta t`` and number of time-steps ``N_t``
 # performed in the HMC update, with the corresponding integrated trajectory time then equalling ``T_t = N_t \cdot \Delta t.``
@@ -529,7 +529,7 @@ function run_simulation(;
 # Therefore, in most cases you simply need to select a value for ``N_t`` and then use the default assigned time-step ``\Delta t = \pi / (2 N_t)``,
 # such that the trajectory length is held fixed at ``T_t = \pi/2``.
 # With this convention the computational cost of performing updates still increases linearly with ``N_t``, but the acceptance rate also increases with ``N_t``.
-# Note that it can be important to keep the acceptance rate for the HMC updates above ``\sim 90\%`` to avoid numerical instabilities from occuring.
+# Note that it can be important to keep the acceptance rate for the HMC updates above ``\sim 90\%`` to avoid numerical instabilities from occurring.
 
 # Based on user experience, a good (conservative) starting place is to set the number of time-steps to ``N_t \approx 10.``
 # Then, if the acceptance rate is too low you increase ``N_t,`` which implicitly results in a reduction of ``\Delta t.``
