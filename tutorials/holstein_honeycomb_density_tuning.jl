@@ -461,8 +461,8 @@ function run_simulation(
 
 # ## Thermalize system
 # Here we need to add a call to the [`SmoQyDQMC.update_chemical_potential!`](@extref) function
-# after completing the updates but before writing the checkpoint file is written.
-# And again, we need to make sure the include the `chemical_potential_tuner` in the checkpoint file.
+# after completing the updates but before the checkpoint file is written.
+# And again, we need to make sure to include the `chemical_potential_tuner` in the checkpoint file.
 
     ## Iterate over number of thermalization updates to perform.
     for update in n_therm:N_therm
@@ -542,8 +542,10 @@ function run_simulation(
 
 # ## Make measurements
 # Here we need to add a call to the [`SmoQyDQMC.update_chemical_potential!`](@extref) function
-# after making and writing measurements but before writing the checkpoint file is written.
-# And again, we need to make sure the include the `chemical_potential_tuner` in the checkpoint file.
+# after making and writing measurements but before the checkpoint file is written.
+# As [`make_measurements!`](@ref) has just updated the `greens_estimator` for the current configuration,
+# we pass `update_greens_estimator = false` so that this estimate is reused instead of repeating the linear solves.
+# And again, we need to make sure to include the `chemical_potential_tuner` in the checkpoint file.
 
     ## Calculate the bin size.
     bin_size = N_measurements ÷ N_bins
@@ -623,14 +625,14 @@ function run_simulation(
             Δτ = Δτ
         )
 
-        ## Update the chemical potential to achieve the target density.
+        ## Update the chemical potential to achieve the target density, reusing the
+        ## Green's function estimate made for the measurements.
         update_chemical_potential!(
             fermion_det_matrix, greens_estimator;
             chemical_potential_tuner = chemical_potential_tuner,
             tight_binding_parameters = tight_binding_parameters,
             fermion_path_integral = fermion_path_integral,
-            preconditioner = preconditioner,
-            rng = rng, tol = tol, maxiter = maxiter
+            update_greens_estimator = false
         )
 
         ## Write checkpoint file.
