@@ -153,7 +153,6 @@ function make_local_measurements!(
     # make electron-phonon measurements
     make_electron_phonon_measurements!(
         local_measurements,
-        model_geometry,
         electron_phonon_parameters,
         greens_estimator,
     )
