@@ -145,7 +145,6 @@ function make_local_measurements!(
     # make tight-binding measurements
     make_tight_binding_measurements!(
         local_measurements,
-        model_geometry,
         tight_binding_parameters,
         fermion_path_integral,
         greens_estimator,
