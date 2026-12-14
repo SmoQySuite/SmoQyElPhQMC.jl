@@ -5,7 +5,17 @@
         Cfft<:AbstractFFTs.Plan, Cifft<:AbstractFFTs.Plan,
     }
 
-This type is used to compute stochastic estimates of the Green's function and other correlation functions.
+This type is used to compute stochastic estimates of the Green's function ``G = M^{-1}``, and of the products
+of two Green's functions that appear in the Wick contractions of correlation functions.
+With ``N_{rv}`` random vectors ``R_n`` whose elements have unit modulus and uniformly distributed random phases,
+so that ``\langle R_n R_n^\dagger \rangle = I``, the Green's function is estimated as
+```math
+G \approx \frac{1}{N_{rv}} \sum_{n=1}^{N_{rv}} \left(M^{-1} R_n\right) R_n^\dagger,
+```
+where each ``M^{-1} R_n`` is evaluated by solving ``[M^\dagger M] x = M^\dagger R_n`` with the conjugate gradient method.
+A product of two Green's functions is estimated by averaging over the ``N_{rv}(N_{rv}-1)/2`` pairs of distinct
+random vectors, as using the same random vector for both factors would bias the estimate. Averages over
+translation symmetry in space and imaginary time are evaluated using FFTs.
 """
 struct GreensEstimator{
     T<:AbstractFloat, D, Dp1, Dp3,
@@ -45,7 +55,7 @@ end
         tol::E = fermion_det_matrix.cgs.tol
     ) where {D, T<:Number, E<:AbstractFloat}
 
-Initialize an instance of the type [`GreensEstimator`](@ref).
+Initialize an instance of the type [`GreensEstimator`](@ref), and compute the estimate for the current fermion determinant matrix.
 
 # Arguments
 
@@ -54,11 +64,15 @@ Initialize an instance of the type [`GreensEstimator`](@ref).
 
 # Keyword Arguments
 
-- `Nrv::Int = 10`: Number of random vectors used to approximate Green's function.
+- `Nrv::Int = 10`: Number of random vectors used to estimate the Green's function, which must be at least 2. The cost of the solves grows linearly with `Nrv`.
 - `preconditioner = I`: Preconditioner used to solve linear system.
 - `rng = Random.default_rng()`: Random number generator.
 - `maxiter::Int = fermion_det_matrix.cgs.maxiter`: Maximum number of iterations for linear solver.
 - `tol::E = fermion_det_matrix.cgs.tol`: Tolerance for linear solver.
+
+# Throws
+
+- `ArgumentError` if `Nrv < 2`.
 """
 function GreensEstimator(
     # Arguments
@@ -89,7 +103,7 @@ function GreensEstimator(
     # length of imaginary-time axis
     Lτ = V ÷ (n * N)
 
-    # allocate for greens estimator
+    # allocate for Green's function estimator
     Rt = zeros(Complex{E}, Lτ, n, L..., Nrv)
     GR = zeros(Complex{E}, Lτ, n, L..., Nrv)
     MtR = zeros(Complex{E}, V)
@@ -104,7 +118,7 @@ function GreensEstimator(
     cfft! = plan_fft!(A″, flags=FFTW.PATIENT)
     cifft! = plan_ifft!(A″, flags=FFTW.PATIENT)
 
-    # initialize greens estimator
+    # initialize Green's function estimator
     Dp1 = D+1
     Dp3 = D+3
     Gfft = typeof(gfft!)
@@ -113,7 +127,7 @@ function GreensEstimator(
     Cifft = typeof(cifft!)
     greens_estimator = GreensEstimator{E,D,Dp1,Dp3,Gfft,Gifft,Cfft,Cifft}(Nrv, V, Lτ, N, n, L, tmp, CΔ0, Rt, GR, MtR, A, B, gfft!, gifft!, cfft!, cifft!)
 
-    # update green's function estimator to reflect current fermion determinant matrix
+    # update Green's function estimator to reflect current fermion determinant matrix
     update_greens_estimator!(
         greens_estimator, fermion_det_matrix,
         preconditioner = preconditioner,
@@ -126,7 +140,8 @@ function GreensEstimator(
 end
 
 
-# update the greens estimator to reflect the current fermion determinant matrix
+# update the Green's function estimator to reflect the current fermion determinant matrix,
+# returning the average number of conjugate gradient iterations per random vector
 function update_greens_estimator!(
     greens_estimator::GreensEstimator{E},
     fermion_det_matrix::FermionDetMatrix{T,E};
@@ -145,11 +160,6 @@ function update_greens_estimator!(
     # initialize R using complex numbers with unit amplitude with random phase
     randn!(rng, R)
     @. R = R / abs(R)
-
-    # # initialize R using real random normal numbers
-    # for i in eachindex(R)
-    #     R[i] = randn(rng, E)
-    # end
 
     # update the preconditioner once, as M is the same for every random vector
     update_preconditioner!(preconditioner, fermion_det_matrix, rng)
@@ -203,7 +213,7 @@ function measure_GΔ0!(
     # get orbital species
     a, b = orbitals
 
-    # initialize green's function to zero
+    # initialize Green's function to zero
     fill!(GΔ0, 0)
 
     # Get views for appropriate orbitals
@@ -244,10 +254,10 @@ end
 
 
 # measure G(Δ,0)⋅G(Δ,0) = (1/N) sum_i G(a,i+r+r₁,τ|b,i+r₂,0)⋅G(c,i+r+r₃,τ|d,i+r₄,0)
-#                       = (1/N) sum_i ⟨a(i+r+r₁,τ)⋅bᵀ(i+r₂,0)⟩⋅⟨c(i+r+r₃,τ)⋅dᵀ(i+r₄,0)⟩
-#  for all Δ, where Δ = (r, τ) are displacements in space-time. The letters (a,b,c,d) denote
-# the orbital species, and (r_a,r_b,r_c,r_d) are static displacements in unit cells.
-# the sum over i runs over all N unit cells and averages over translation symmetry.
+#                       = (1/N) sum_i ⟨a(i+r+r₁,τ)⋅b†(i+r₂,0)⟩⋅⟨c(i+r+r₃,τ)⋅d†(i+r₄,0)⟩
+# for all Δ, where Δ = (r, τ) are displacements in space-time. The letters (a,b,c,d) denote
+# the orbital species, and (r₁,r₂,r₃,r₄) are static displacements in unit cells.
+# The sum over i runs over all N unit cells and averages over translation symmetry.
 function measure_GΔ0_GΔ0!(
     correlation::AbstractArray{Complex{T},Dp1},
     greens_estimator::GreensEstimator{T},
@@ -399,10 +409,10 @@ end
 
 
 # measure G(Δ,Δ)⋅G(0,0) = (1/N) sum_i G(a,i+r+r₁,τ|b,i+r+r₂,τ)⋅G(c,i+r₃,0|d,i+r₄,0)
-#                       = (1/N) sum_i ⟨a(i+r+r₁,τ)⋅bᵀ(i+r+r₂,τ)⟩⋅⟨c(i+r₃,0)⋅dᵀ(i+r₄,0)⟩
+#                       = (1/N) sum_i ⟨a(i+r+r₁,τ)⋅b†(i+r+r₂,τ)⟩⋅⟨c(i+r₃,0)⋅d†(i+r₄,0)⟩
 # for all Δ, where Δ = (r, τ) are displacements in space-time. The letters (a,b,c,d) denote
-# the orbital species, and (r_a,r_b,r_c,r_d) are static displacements in unit cells.
-# the sum over i runs over all N unit cells and averages over translation symmetry.
+# the orbital species, and (r₁,r₂,r₃,r₄) are static displacements in unit cells.
+# The sum over i runs over all N unit cells and averages over translation symmetry.
 function measure_GΔΔ_G00!(
     correlation::AbstractArray{Complex{T}, Dp1},
     greens_estimator::GreensEstimator{T},
@@ -496,10 +506,10 @@ end
 
 
 # measure G(0,Δ)⋅G(Δ,0) = (1/N) sum_i G(a,i+r₁,0|b,i+r+r₂,τ)⋅G(c,i+r+r₃,τ|d,i+r₄,0)
-#                       = (1/N) sum_i -⟨bᵀ(i+r+r₁,τ)⋅a(i+r₂,0)⟩⋅⟨c(i+r+r₃,τ)⋅dᵀ(i+r₄,0)⟩
+#                       = (1/N) sum_i -⟨b†(i+r+r₂,τ)⋅a(i+r₁,0)⟩⋅⟨c(i+r+r₃,τ)⋅d†(i+r₄,0)⟩
 # for all Δ, where Δ = (r, τ) are displacements in space-time. The letters (a,b,c,d) denote
-# the orbital species, and (r_a,r_b,r_c,r_d) are static displacements in unit cells.
-# the sum over i runs over all N unit cells and averages over translation symmetry.
+# the orbital species, and (r₁,r₂,r₃,r₄) are static displacements in unit cells.
+# The sum over i runs over all N unit cells and averages over translation symmetry.
 function measure_G0Δ_GΔ0!(
     correlation::AbstractArray{Complex{T}, Dp1},
     greens_estimator::GreensEstimator{T},
@@ -633,7 +643,7 @@ function measure_G0Δ_GΔ0!(
 end
 
 
-# measure C[r] = (A[i+r]⋅B[i+r])⋆(C[i]⋅D[i])
+# add (1/N)∑ᵢ (tΔ⋅AΔ⋅BΔ)[i+r]⋅(t0⋅C0⋅D0)[i] to CΔ0[r] by FFT cross-correlation, using AΔBΔ and C0D0 as buffers
 function _measure_CΔ0!(
     CΔ0::AbstractArray{Complex{T}, Dp1},
     AΔBΔ::AbstractArray{Complex{T}, Dp1},
