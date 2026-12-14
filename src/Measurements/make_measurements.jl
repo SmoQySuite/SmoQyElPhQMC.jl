@@ -257,11 +257,12 @@ function make_correlation_measurements!(
             for i in eachindex(id_pairs)
                 fill!(tmp, 0)
                 id_pair = id_pairs[i]
-                b″ = bonds[id_pair[1]]
-                b′ = bonds[id_pair[2]]
+                # bonds of the bond operators at time zero and at τ
+                b0 = bonds[id_pair[1]]
+                bτ = bonds[id_pair[2]]
                 measure_bond_correlation!(
                     tmp, greens_estimator,
-                    b′, b″, +1, +1, 1.0
+                    bτ, b0, +1, +1, 1.0
                 )
                 copyto_correlation_container!(equaltime_correlations, time_displaced_correlations, correlation, tmp, i)
             end
@@ -271,11 +272,12 @@ function make_correlation_measurements!(
             for i in eachindex(id_pairs)
                 fill!(tmp, 0)
                 id_pair = id_pairs[i]
-                b″ = bonds[id_pair[1]]
-                b′ = bonds[id_pair[2]]
+                # bonds of the bond operators at time zero and at τ
+                b0 = bonds[id_pair[1]]
+                bτ = bonds[id_pair[2]]
                 measure_bond_correlation!(
                     tmp, greens_estimator,
-                    b′, b″, +1, -1, 1.0
+                    bτ, b0, +1, -1, 1.0
                 )
                 copyto_correlation_container!(equaltime_correlations, time_displaced_correlations, correlation, tmp, i)
             end
@@ -285,11 +287,12 @@ function make_correlation_measurements!(
             for i in eachindex(id_pairs)
                 fill!(tmp, 0)
                 id_pair = id_pairs[i]
-                b″ = bonds[id_pair[1]]
-                b′ = bonds[id_pair[2]]
+                # bonds of the bond operators at time zero and at τ
+                b0 = bonds[id_pair[1]]
+                bτ = bonds[id_pair[2]]
                 measure_bond_correlation!(
                     tmp, greens_estimator,
-                    b′, b″
+                    bτ, b0
                 )
                 copyto_correlation_container!(equaltime_correlations, time_displaced_correlations, correlation, tmp, i)
             end
@@ -550,10 +553,11 @@ function make_composite_correlation_measurements!(
             for index in eachindex(id_pairs)
                 fill!(tmp, 0)
                 j, i = id_pairs[index]
-                b″ = bonds[j]
-                b′ = bonds[i]
+                # bonds of the bond operators at time zero and at τ
+                b0 = bonds[j]
+                bτ = bonds[i]
                 coef = coefficients[index]
-                measure_bond_correlation!(tmp, greens_estimator, b′, b″, +1, +1, coef)
+                measure_bond_correlation!(tmp, greens_estimator, bτ, b0, +1, +1, coef)
                 copyto_composite_correlation_container!(
                     equaltime_composite_correlations,
                     time_displaced_composite_correlations,
@@ -568,10 +572,11 @@ function make_composite_correlation_measurements!(
             for index in eachindex(id_pairs)
                 fill!(tmp, 0)
                 j, i = id_pairs[index]
-                b″ = bonds[j]
-                b′ = bonds[i]
+                # bonds of the bond operators at time zero and at τ
+                b0 = bonds[j]
+                bτ = bonds[i]
                 coef = coefficients[index]
-                measure_bond_correlation!(tmp, greens_estimator, b′, b″, +1, -1, coef)
+                measure_bond_correlation!(tmp, greens_estimator, bτ, b0, +1, -1, coef)
                 copyto_composite_correlation_container!(
                     equaltime_composite_correlations,
                     time_displaced_composite_correlations,
@@ -586,10 +591,11 @@ function make_composite_correlation_measurements!(
             for index in eachindex(id_pairs)
                 fill!(tmp, 0)
                 j, i = id_pairs[index]
-                b″ = bonds[j]
-                b′ = bonds[i]
+                # bonds of the bond operators at time zero and at τ
+                b0 = bonds[j]
+                bτ = bonds[i]
                 coef = coefficients[index]
-                measure_bond_correlation!(tmp, greens_estimator, b′, b″, coef)
+                measure_bond_correlation!(tmp, greens_estimator, bτ, b0, coef)
                 copyto_composite_correlation_container!(
                     equaltime_composite_correlations,
                     time_displaced_composite_correlations,
